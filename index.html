@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sub-150 코치" />
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230F172A'/%3E%3Cpath d='M36 96h24l18-42 24 72 18-30h24' fill='none' stroke='%2310B981' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <title>Sub-150 러닝 코치 대시보드 &amp; 캘린더</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: light; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .cal-cell {
+      min-height: 82px;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    @media (max-width: 640px) {
+      .cal-cell { min-height: 58px; }
+    }
+    .cal-cell:hover { background-color: #F1F5F9; }
+    .cal-cell.selected {
+      box-shadow: inset 0 0 0 2px #2563EB;
+      background-color: #EFF6FF;
+    }
+    .drawer-backdrop { transition: opacity 0.2s ease; }
+    .drawer-panel { transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">Sub-150 러닝 코치</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">적응형 코치</span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">기준 스냅샷: 2026-12-17 · 정제 141회 (814.9km)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="headerCanRunBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">오늘 운동 가능</span>
+          <span class="sm:hidden">오늘 추천</span>
+        </button>
+        <button id="openAddModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">기록·메모</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 border-t border-slate-100">
+      <nav class="flex gap-1 overflow-x-auto hide-scrollbar py-2" aria-label="메인 탭">
+        <button type="button" data-tab="calendar" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition bg-slate-900 text-white">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          캘린더 &amp; 오늘 추천
+        </button>
+        <button type="button" data-tab="dashboard" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          핵심 지표 대시보드
+        </button>
+        <button type="button" data-tab="coaching" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100">
+          <i data-lucide="target" class="w-4 h-4"></i>
+          Sub-150 코칭 &amp; 보급
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Data Source Notice Banner -->
+  <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900">
+      <div class="flex items-start sm:items-center gap-2">
+        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+        <span>표시된 기록은 <strong>2026-12-17 기준 스냅샷</strong>이며, 수동 추가·완료 체크는 이 기기(<code>localStorage</code>)에만 저장됩니다. 원본 기준은 Google 시트 <strong>「최근 달리기 기록 3회」</strong>입니다.</span>
+      </div>
+      <span id="localCountBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-amber-200 text-amber-800 font-semibold whitespace-nowrap self-start sm:self-auto">
+        로컬 기록 0건
+      </span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 pb-14">
+
+    <!-- ==================== TAB 1: CALENDAR & ADAPTIVE COACH ==================== -->
+    <section id="tab-calendar" class="space-y-4">
+
+      <!-- ADAPTIVE "오늘 운동 가능" HERO CARD -->
+      <div id="todayCoachCard" class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <!-- Header & Quick Context Toggles -->
+        <div class="bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950 text-white p-4 sm:p-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[11px] font-bold">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  교대·수술실 일정 맞춤
+                </span>
+                <span id="coachPhaseBadge" class="text-[11px] font-semibold text-blue-200"></span>
+              </div>
+              <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">오늘 운동 가능 — 자동 안전 추천</h2>
+              <p class="text-xs text-slate-300">고정 스케줄 대신 실제 누적 기록(시트 + 로컬)과 휴식 간격을 계산해 오늘 가장 안전한 훈련을 제안합니다.</p>
+            </div>
+
+            <!-- Live Readiness Metrics Strip -->
+            <div id="readinessStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0 text-left"></div>
+          </div>
+
+          <!-- Context Controls -->
+          <div class="mt-4 pt-4 border-t border-white/10 flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div class="flex flex-col sm:flex-row gap-3 sm:gap-5">
+              <div>
+                <div class="text-[11px] font-semibold text-slate-300 mb-1.5">가용 시간</div>
+                <div class="flex flex-wrap gap-1.5" id="timeToggleGroup">
+                  <button type="button" data-time="30" class="ctx-time-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white/10 text-slate-200 border-white/15 hover:bg-white/20">30분</button>
+                  <button type="button" data-time="45" class="ctx-time-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-slate-900 border-white shadow-sm">45분</button>
+                  <button type="button" data-time="60" class="ctx-time-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white/10 text-slate-200 border-white/15 hover:bg-white/20">60분</button>
+                  <button type="button" data-time="90" class="ctx-time-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white/10 text-slate-200 border-white/15 hover:bg-white/20">90분+</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="text-[11px] font-semibold text-slate-300 mb-1.5">오늘 컨디션</div>
+                <div class="flex flex-wrap gap-1.5" id="condToggleGroup">
+                  <button type="button" data-cond="fresh" class="ctx-cond-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white/10 text-slate-200 border-white/15 hover:bg-white/20">가벼움·상쾌</button>
+                  <button type="button" data-cond="normal" class="ctx-cond-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-slate-900 border-white shadow-sm">보통</button>
+                  <button type="button" data-cond="tired" class="ctx-cond-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white/10 text-slate-200 border-white/15 hover:bg-white/20">피곤함·야근 후</button>
+                </div>
+              </div>
+            </div>
+
+            <button id="generateRecBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-sm transition shrink-0">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              맞춤 훈련 다시 계산
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Recommendation Output Body -->
+        <div id="recommendationOutput" class="p-4 sm:p-5"></div>
+      </div>
+
+      <!-- Calendar Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center justify-between sm:justify-start gap-2">
+          <button id="prevMonthBtn" type="button" class="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700 transition" aria-label="이전 달">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <select id="monthSelect" class="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </select>
+          <button id="nextMonthBtn" type="button" class="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700 transition" aria-label="다음 달">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>
+          <button id="jumpTodayBtn" type="button" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition ml-1 whitespace-nowrap">
+            오늘 (12월)
+          </button>
+        </div>
+
+        <!-- Monthly Quick Summary -->
+        <div id="calendarMonthSummary" class="flex flex-wrap items-center gap-2 text-xs"></div>
+      </div>
+
+      <!-- Legend & Filter Chips -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 mr-1">필터:</span>
+        <button type="button" data-filter="all" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold border transition bg-slate-900 text-white border-slate-900">전체 보기</button>
+        <button type="button" data-filter="z2" class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-emerald-50">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>Zone 2 저심박
+        </button>
+        <button type="button" data-filter="easy" class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-sky-50">
+          <span class="w-2 h-2 rounded-full bg-sky-500"></span>유산소
+        </button>
+        <button type="button" data-filter="tempo" class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-amber-50">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>템포·지속주
+        </button>
+        <button type="button" data-filter="long" class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-violet-50">
+          <span class="w-2 h-2 rounded-full bg-violet-600"></span>장거리 15km+
+        </button>
+        <button type="button" data-filter="race" class="filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-rose-50">
+          <span class="w-2 h-2 rounded-full bg-rose-600"></span>대회 (3·22 / 10·11)
+        </button>
+      </div>
+
+      <!-- Subtle Flexible Schedule Note for Future Months -->
+      <div id="futurePhaseNote" class="hidden bg-blue-50/70 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <i data-lucide="compass" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
+          <div>
+            <p class="text-sm font-bold text-blue-950" id="futurePhaseTitle"></p>
+            <p class="text-xs text-blue-800 mt-0.5" id="futurePhaseDesc"></p>
+          </div>
+        </div>
+        <span class="text-[11px] font-semibold text-blue-700 bg-white px-2.5 py-1 rounded-full border border-blue-200 whitespace-nowrap self-start sm:self-auto">강제 일정 없음 · 필요할 때 추천</span>
+      </div>
+
+      <!-- Calendar Grid Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Weekday Headers -->
+        <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+          <div class="py-2.5 text-center text-xs font-bold text-rose-500">일</div>
+          <div class="py-2.5 text-center text-xs font-bold text-slate-600">월</div>
+          <div class="py-2.5 text-center text-xs font-bold text-slate-600">화</div>
+          <div class="py-2.5 text-center text-xs font-bold text-slate-600">수</div>
+          <div class="py-2.5 text-center text-xs font-bold text-slate-600">목</div>
+          <div class="py-2.5 text-center text-xs font-bold text-slate-600">금</div>
+          <div class="py-2.5 text-center text-xs font-bold text-blue-600">토</div>
+        </div>
+        <!-- Days Grid -->
+        <div id="calendarGrid" class="grid grid-cols-7 divide-x divide-y divide-slate-100"></div>
+      </div>
+
+      <p class="text-[11px] text-slate-500 text-center pt-1">
+        바쁜 수술실·교대 근무 날에는 달력을 비워두어도 괜찮습니다. 뛸 수 있는 날 상단의 <strong>「오늘 운동 가능」</strong> 버튼을 눌러 컨디션에 맞는 훈련만 받아보세요.
+      </p>
+    </section>
+
+    <!-- ==================== TAB 2: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="hidden space-y-5">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+            <span>누적 정제 거리</span>
+            <i data-lucide="route" class="w-4 h-4 text-blue-600"></i>
+          </div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">814.9<span class="text-base font-bold text-slate-500 ml-1">km</span></div>
+          <p class="text-xs text-slate-500 mt-1.5">141회 완료 · 활동일 125일</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+            <span>10/11 이후 주간 평균</span>
+            <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">6.7<span class="text-base font-bold text-slate-500 ml-1">km/주</span></div>
+          <p class="text-xs text-slate-500 mt-1.5">14회 · 63.8km (회복기 볼륨)</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+            <span>VO2max 현재 vs 최고</span>
+            <i data-lucide="heart-pulse" class="w-4 h-4 text-rose-500"></i>
+          </div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">47.39 <span class="text-sm font-semibold text-slate-400">/ 51.34</span></div>
+          <p class="text-xs text-slate-500 mt-1.5">최고: 7/17 · <span class="text-rose-600 font-semibold">-3.95 하락</span></p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
+            <span>최근 케이던스 (11~12월)</span>
+            <i data-lucide="gauge" class="w-4 h-4 text-violet-600"></i>
+          </div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">175.6<span class="text-base font-bold text-slate-500 ml-1">spm</span></div>
+          <p class="text-xs text-slate-500 mt-1.5">전체 평균 168.6 → <span class="text-emerald-600 font-semibold">+7.0 spm 향상</span></p>
+        </div>
+      </div>
+
+      <!-- Race Comparison Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="trophy" class="w-4 h-4 text-rose-600"></i>
+              2026 하프 마라톤 비교: 3·22 vs 10·11
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">VO2max는 10·11이 더 높았지만(50.65), 초반 180+ bpm 과속이 기록을 +12분 53초 늦췄습니다.</p>
+          </div>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100 self-start">목표: 1:50:00 (5:13/km)</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">2026-03-22 하프</span>
+              <span class="text-lg font-extrabold text-slate-900 tabular-nums">1:58:09</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-xs mt-3">
+              <div><div class="text-slate-500">거리</div><div class="font-bold text-slate-900 tabular-nums">21.36 km</div></div>
+              <div><div class="text-slate-500">평균 페이스</div><div class="font-bold text-slate-900 tabular-nums">5:32/km</div></div>
+              <div><div class="text-slate-500">평균/최대 HR</div><div class="font-bold text-slate-900 tabular-nums">167 / 180</div></div>
+              <div><div class="text-slate-500">케이던스</div><div class="font-bold text-slate-900 tabular-nums">172 spm</div></div>
+            </div>
+            <div class="mt-2.5 text-[11px] text-slate-600">VO2max 46.44 · 고도 +121.9m · 기온 5.2°C</div>
+          </div>
+
+          <div class="rounded-xl border border-rose-200 bg-rose-50/40 p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">2026-10-11 하프</span>
+              <span class="text-lg font-extrabold text-slate-900 tabular-nums">2:11:02</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-xs mt-3">
+              <div><div class="text-slate-500">거리</div><div class="font-bold text-slate-900 tabular-nums">21.06 km</div></div>
+              <div><div class="text-slate-500">평균 페이스</div><div class="font-bold text-slate-900 tabular-nums">6:13/km</div></div>
+              <div><div class="text-slate-500">평균/최대 HR</div><div class="font-bold text-rose-700 tabular-nums">176 / 194</div></div>
+              <div><div class="text-slate-500">케이던스</div><div class="font-bold text-slate-900 tabular-nums">162 spm</div></div>
+            </div>
+            <div class="mt-2.5 text-[11px] text-rose-700 font-semibold">VO2max 50.65 · 고도 +40.4m · 16.1°C · 175+ bpm 1:24:46 체류</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">월별 누적 거리 (km)</h3>
+              <p class="text-xs text-slate-500">정제 141회 기준 · 최고 9월(115.8km)</p>
+            </div>
+            <span class="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">2026년</span>
+          </div>
+          <div class="relative h-72">
+            <canvas id="mileageChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3 gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">VO2max 추이</h3>
+              <p class="text-xs text-slate-500">최고 51.34 (7/17) · 현재 47.39 (12/17)</p>
+            </div>
+            <select id="vo2Filter" class="text-xs font-semibold border border-slate-200 rounded-lg px-2 py-1 bg-slate-50 text-slate-700">
+              <option value="all">전체 기간</option>
+              <option value="recent">하반기 (7~12월)</option>
+              <option value="post">10/11 대회 이후</option>
+            </select>
+          </div>
+          <div class="relative h-72">
+            <canvas id="vo2Chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3 gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">심박 구간 분포 (M–Q열 보유 65회)</h3>
+              <p class="text-xs text-slate-500" id="hrZoneSubtext">총 1,612.7분 (km 구간 평균 심박 기준 근사)</p>
+            </div>
+            <select id="zonePeriodFilter" class="text-xs font-semibold border border-slate-200 rounded-lg px-2 py-1 bg-slate-50 text-slate-700">
+              <option value="all">전체 (65회)</option>
+              <option value="q12">3~6월</option>
+              <option value="q3">7~9월</option>
+              <option value="q4">10~12월</option>
+              <option value="no_oct_race">10/11 대회 제외</option>
+            </select>
+          </div>
+          <div class="relative h-72">
+            <canvas id="zoneChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">월별 평균 케이던스 (spm)</h3>
+              <p class="text-xs text-slate-500">목표 ~175 spm 점선 표시</p>
+            </div>
+            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">상승세</span>
+          </div>
+          <div class="relative h-72">
+            <canvas id="cadenceChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Excluded 12 Glitch Rows Accordion -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <button id="toggleGlitchBtn" type="button" class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition">
+          <div class="flex items-center gap-2">
+            <i data-lucide="filter-x" class="w-4 h-4 text-slate-500"></i>
+            <span class="text-sm font-bold text-slate-900">정제 과정에서 제외된 오류·중복 12행 보기</span>
+            <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0km / 케이던스 &gt;250 / HR &lt;100</span>
+          </div>
+          <i id="glitchChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+        </button>
+        <div id="glitchTableWrap" class="hidden border-t border-slate-200 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5">시트 행</th>
+                <th class="px-4 py-2.5">날짜 / 시작</th>
+                <th class="px-4 py-2.5">거리</th>
+                <th class="px-4 py-2.5">시간</th>
+                <th class="px-4 py-2.5">심박</th>
+                <th class="px-4 py-2.5">케이던스</th>
+                <th class="px-4 py-2.5">제외 사유</th>
+              </tr>
+            </thead>
+            <tbody id="glitchTableBody" class="divide-y divide-slate-100 text-slate-700 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: COACHING & SUPPLEMENTS ==================== -->
+    <section id="tab-coaching" class="hidden space-y-5">
+      <!-- Strategy Cards -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Sub-150 핵심 코칭 전략</h2>
+            <p class="text-xs text-slate-500 mt-0.5">2026년 141회 기록 및 10/11 하프(176/194 bpm) 데이터 기반 맞춤 가이드</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-bold self-start">
+            <i data-lucide="flag" class="w-3.5 h-3.5"></i> 목표 1:50:00 (5:13/km)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center"><i data-lucide="shield-alert" class="w-4 h-4"></i></span>
+              <h3 class="text-sm font-bold text-slate-900">1. 초반 과속(180+ bpm 함정) 차단</h3>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              10/11 하프에서는 전체 시간 중 <strong>1시간 24분 46초</strong>를 175+ bpm 구간에서 보냈고 최대 심박이 194 bpm까지 치솟으며 케이던스가 162 spm으로 떨어졌습니다. 첫 5km는 흥분을 누르고 <strong>5:22~5:28/km</strong>, 심박 <strong>158~164 bpm 이하</strong>로 출발하세요.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="wind" class="w-4 h-4"></i></span>
+              <h3 class="text-sm font-bold text-slate-900">2. Zone 2 (130–144 bpm) &amp; 코 호흡</h3>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              현재 10/11 이후 주간 볼륨이 6.7km까지 내려왔으므로, 12월 하순~1월 말까지는 <strong>Zone 2(130–144 bpm)</strong>를 <strong>코 호흡</strong>으로 유지하며 안전하게 볼륨을 끌어올리는 것이 최우선입니다. VO2max(47.39 → 50+) 반등의 지름길입니다.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center"><i data-lucide="waves" class="w-4 h-4"></i></span>
+              <h3 class="text-sm font-bold text-slate-900">3. 6:00/km 미만 진입 시 2:2 호흡 전환</h3>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              이지런(6:20/km+)에서는 코 호흡을 유지하되, 템포주나 레이스 후반 <strong>6:00/km 미만</strong> 구간에 진입하면 지체 없이 <strong>2보 흡기 : 2보 호기(2:2 호흡)</strong> 리듬으로 전환해 산소 공급과 심박 안정성을 확보하세요.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-violet-200 bg-violet-50/50 p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center"><i data-lucide="footprints" class="w-4 h-4"></i></span>
+              <h3 class="text-sm font-bold text-slate-900">4. ~175 spm 케이던스 안정화</h3>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              초기 164~167 spm에서 <strong>11월 176.4 spm / 11~12월 평균 175.6 spm</strong>까지 큰 폭으로 좋아졌습니다. 후반 피로 시 보폭을 억지로 늘리기보다 <strong>174~178 spm</strong>의 짧고 빠른 회전을 유지해 관절 부하와 심박 드리프트를 줄이세요.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Negative Split Pacing Blueprint -->
+      <div class="bg-slate-900 text-white rounded-2xl shadow-sm p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h3 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="trending-up" class="w-4 h-4 text-blue-400"></i>
+            Sub-150 네거티브 스플릿 레이스 플랜 (21.0975 km)
+          </h3>
+          <span class="text-xs text-slate-300 tabular-nums">평균 페이스 5:13/km</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-white/10 border border-white/10 p-3.5">
+            <div class="text-[11px] font-bold text-emerald-300 uppercase">Phase 1 · 0–5 km (억제)</div>
+            <div class="text-xl font-extrabold mt-1 tabular-nums">5:22–5:28<span class="text-xs font-normal text-slate-300">/km</span></div>
+            <p class="text-xs text-slate-300 mt-1.5">심박 158–164 bpm · 174+ spm 리듬 정렬, 초반 180+ bpm 진입 절대 금지</p>
+          </div>
+          <div class="rounded-xl bg-white/10 border border-white/10 p-3.5">
+            <div class="text-[11px] font-bold text-amber-300 uppercase">Phase 2 · 5–15 km (순항)</div>
+            <div class="text-xl font-extrabold mt-1 tabular-nums">5:10–5:14<span class="text-xs font-normal text-slate-300">/km</span></div>
+            <p class="text-xs text-slate-300 mt-1.5">2:2 호흡 고정 · 6~7km 및 13~14km 급수+젤 보급으로 혈당 방어</p>
+          </div>
+          <div class="rounded-xl bg-white/10 border border-white/10 p-3.5">
+            <div class="text-[11px] font-bold text-rose-300 uppercase">Phase 3 · 15–21.1 km (푸시)</div>
+            <div class="text-xl font-extrabold mt-1 tabular-nums">4:58–5:08<span class="text-xs font-normal text-slate-300">/km</span></div>
+            <p class="text-xs text-slate-300 mt-1.5">176–178 spm 회전 유지 · 18km 이후 잔여 체력 전부 방출</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Supplement Timeline Guide (STRICTLY USER'S LINEUP ONLY) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">보유 보급품 타임라인 가이드</h2>
+            <p class="text-xs text-slate-500 mt-0.5">현재 보유 중인 라인업으로만 구성한 훈련·대회 실전 조합입니다.</p>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full self-start">스포식스 · 아미노바이탈 · 트리드</span>
+        </div>
+
+        <div class="relative pl-6 border-l-2 border-blue-200 space-y-6">
+          <div class="relative">
+            <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full bg-blue-600 ring-4 ring-blue-100"></span>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="text-xs font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">T-30 ~ 20분 (출발 전)</span>
+              <span class="text-xs text-slate-500">근손실 방어 &amp; 초반 집중력 점화</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70">
+                <div class="text-xs font-bold text-slate-900">스포식스 클리어 샷 자몽맛</div>
+                <p class="text-[11px] text-slate-600 mt-1">출발 직전 부담 없는 가벼운 샷으로 에너지·집중력 부스팅. 속이 예민한 날에도 산뜻하게 섭취 가능.</p>
+              </div>
+              <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70">
+                <div class="text-xs font-bold text-slate-900">아미노바이탈 아미노샷 2500·3600 / 프로 3800</div>
+                <p class="text-[11px] text-slate-600 mt-1">Zone 2·짧은 러닝은 <strong>아미노샷 2500·3600</strong>, 템포·장거리·대회 전에는 <strong>프로 3800</strong>으로 필수 아미노산 선제 로딩.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full bg-amber-500 ring-4 ring-amber-100"></span>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="text-xs font-extrabold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">레이스 중 (30~40분 / 6~7km 간격)</span>
+              <span class="text-xs text-slate-500">고갈 예방 &amp; 후반 네거티브 스플릿 지원</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="rounded-xl border border-amber-200 p-3 bg-amber-50/40">
+                <div class="text-[11px] font-bold text-amber-700 mb-0.5">1차 (6~7km)</div>
+                <div class="text-xs font-bold text-slate-900">아미노바이탈 퍼펙트에너지 5000</div>
+                <p class="text-[11px] text-slate-600 mt-1">초·중반 지속형 에너지와 아미노산을 동시에 채워 후반 페이스 하락을 방어.</p>
+              </div>
+              <div class="rounded-xl border border-amber-200 p-3 bg-amber-50/40">
+                <div class="text-[11px] font-bold text-amber-700 mb-0.5">2차 (12~14km)</div>
+                <div class="text-xs font-bold text-slate-900">스포식스 에너지젤 복숭아맛(카페인)</div>
+                <p class="text-[11px] text-slate-600 mt-1">피로가 올라오는 후반부 진입 직전 카페인으로 각성·케이던스 유지. 반드시 물과 함께 섭취.</p>
+              </div>
+              <div class="rounded-xl border border-amber-200 p-3 bg-amber-50/40">
+                <div class="text-[11px] font-bold text-amber-700 mb-0.5">대체/추가 (고강도)</div>
+                <div class="text-xs font-bold text-slate-900">스포식스 에너지젤 프로 파인애플맛</div>
+                <p class="text-[11px] text-slate-600 mt-1">카페인을 피하고 싶은 야간 템포주나 장거리 연습, 17km 전후 추가 보급용으로 배치.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative">
+            <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full bg-sky-500 ring-4 ring-sky-100"></span>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="text-xs font-extrabold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md">수분 · 전해질 (훈련 중/후 상시)</span>
+              <span class="text-xs text-slate-500">피로 물질 케어 &amp; 수분 흡수</span>
+            </div>
+            <div class="rounded-xl border border-sky-200 p-3 bg-sky-50/40">
+              <div class="text-xs font-bold text-slate-900">아미노바이탈 구연산워터</div>
+              <p class="text-[11px] text-slate-600 mt-1">겨울철 땀 배출이 적어 보여도 장거리·실내 러닝 후 탈수가 누적됩니다. 500ml 물에 희석해 훈련 중·후 나누어 마시세요.</p>
+            </div>
+          </div>
+
+          <div class="relative">
+            <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full bg-emerald-600 ring-4 ring-emerald-100"></span>
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="text-xs font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">종료 직후 (골든타임 30분 이내)</span>
+              <span class="text-xs text-slate-500">근육 회복 &amp; 다음 날 피로 최소화</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="rounded-xl border border-emerald-200 p-3 bg-emerald-50/40">
+                <div class="text-xs font-bold text-slate-900">아미노바이탈 골드 4000</div>
+                <p class="text-[11px] text-slate-600 mt-1">템포·장거리·대회 직후 30분 이내 즉시 섭취해 근육 손상 회복을 가속.</p>
+              </div>
+              <div class="rounded-xl border border-emerald-200 p-3 bg-emerald-50/40">
+                <div class="text-xs font-bold text-slate-900">트리드 리커버리 부스터샷</div>
+                <p class="text-[11px] text-slate-600 mt-1">고강도 연속 훈련이나 15km+ 장거리 후 액상으로 빠르게 회복 부스팅.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== DETAIL DRAWER ==================== -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] hidden opacity-0 drawer-backdrop"></div>
+  <aside id="detailDrawer" class="fixed z-50 bg-white shadow-2xl border-slate-200 bottom-0 left-0 right-0 max-h-[88vh] rounded-t-3xl md:rounded-t-none md:rounded-l-2xl md:top-0 md:bottom-0 md:left-auto md:w-[440px] md:max-h-full md:border-l transform translate-y-full md:translate-y-0 md:translate-x-full drawer-panel flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <div>
+        <div id="drawerDate" class="text-base font-extrabold text-slate-900"></div>
+        <div id="drawerWeekday" class="text-xs text-slate-500 mt-0.5"></div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="drawerAddNoteBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          이 날에 기록 추가
+        </button>
+        <button id="closeDrawerBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500" aria-label="닫기">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+    <div id="drawerContent" class="p-5 overflow-y-auto space-y-4 flex-1"></div>
+  </aside>
+
+  <!-- ==================== ADD LOCAL WORKOUT MODAL ==================== -->
+  <div id="addModalBackdrop" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">수동 기록 · 메모 추가</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">로컬 브라우저에만 저장되며 추천 알고리즘에 즉시 반영됩니다.</p>
+        </div>
+        <button id="closeAddModalBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500" aria-label="닫기">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="addWorkoutForm" class="p-5 space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inputDate" class="block text-xs font-semibold text-slate-700 mb-1">날짜</label>
+            <input id="inputDate" type="date" required class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inputType" class="block text-xs font-semibold text-slate-700 mb-1">유형</label>
+            <select id="inputType" class="w-full h-9 px-2.5 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="z2">Zone 2 저심박</option>
+              <option value="easy">가벼운 유산소</option>
+              <option value="tempo">템포·지속주</option>
+              <option value="long">장거리 (15km+)</option>
+              <option value="race">대회</option>
+              <option value="note">컨디션·메모만</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inputDist" class="block text-xs font-semibold text-slate-700 mb-1">거리 (km)</label>
+            <input id="inputDist" type="number" step="0.01" min="0" placeholder="예: 6.0" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inputTime" class="block text-xs font-semibold text-slate-700 mb-1">시간 (분:초 또는 시:분:초)</label>
+            <input id="inputTime" type="text" placeholder="예: 38:20" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inputHr" class="block text-xs font-semibold text-slate-700 mb-1">평균 심박 (bpm)</label>
+            <input id="inputHr" type="number" min="40" max="220" placeholder="예: 141" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inputCad" class="block text-xs font-semibold text-slate-700 mb-1">케이던스 (spm)</label>
+            <input id="inputCad" type="number" min="100" max="220" placeholder="예: 175" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div>
+          <label for="inputNote" class="block text-xs font-semibold text-slate-700 mb-1">메모 (호흡·보급·컨디션 등)</label>
+          <textarea id="inputNote" rows="3" placeholder="예: 코 호흡으로 편안하게 6km 완료. 구연산워터 섭취." class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="cancelAddModalBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">로컬에 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    // Embedded cleaned Google Sheet snapshot (2026-03-01 ~ 2026-12-17)
+    const RAW_DATA = {"meta": {"sourceTitle": "최근 달리기 기록 3회", "snapshotDate": "2026-12-17", "rawCount": 153, "cleanCount": 141, "removedCount": 12, "totalKm": 814.91}, "runs": [{"date": "2026-03-04", "start": "07:03", "dist": 0.35, "time": "2:11", "durSec": 131, "pace": "6:20/km", "avgHr": 146, "maxHr": 153, "cad": 171, "vo2": 44.44, "kcal": 22, "elev": 7.4, "temp": 0.0, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-03-04", "start": "18:37", "dist": 6.54, "time": "40:35", "durSec": 2435, "pace": "6:12/km", "avgHr": 155, "maxHr": 173, "cad": 173, "vo2": 44.44, "kcal": 432, "elev": 24.6, "temp": 7.4, "zones": [0, 0, 0, 340, 0], "type": "tempo"}, {"date": "2026-03-06", "start": "19:27", "dist": 6.12, "time": "38:25", "durSec": 2305, "pace": "6:17/km", "avgHr": 157, "maxHr": 169, "cad": 173, "vo2": 44.92, "kcal": 392, "elev": 54.8, "temp": 1.8, "zones": [0, 0, 375, 0, 0], "type": "tempo"}, {"date": "2026-03-08", "start": "15:12", "dist": 11.03, "time": "1:07:35", "durSec": 4055, "pace": "6:08/km", "avgHr": 165, "maxHr": 180, "cad": 171, "vo2": 44.76, "kcal": 736, "elev": 16.1, "temp": 6.3, "zones": [0, 0, 0, 373, 0], "type": "tempo"}, {"date": "2026-03-10", "start": "12:30", "dist": 5.74, "time": "37:28", "durSec": 2248, "pace": "6:31/km", "avgHr": 144, "maxHr": 164, "cad": 171, "vo2": null, "kcal": 364, "elev": null, "temp": 6.5, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-03-11", "start": "18:46", "dist": 5.01, "time": "29:03", "durSec": 1743, "pace": "5:48/km", "avgHr": 158, "maxHr": 171, "cad": 176, "vo2": 45.31, "kcal": 317, "elev": null, "temp": 6.2, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-03-13", "start": "20:57", "dist": 3.15, "time": "20:35", "durSec": 1235, "pace": "6:32/km", "avgHr": 151, "maxHr": 157, "cad": 169, "vo2": 45.4, "kcal": 208, "elev": 33.0, "temp": 5.0, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-03-15", "start": "07:00", "dist": 1.08, "time": "6:35", "durSec": 395, "pace": "6:07/km", "avgHr": 155, "maxHr": 161, "cad": 172, "vo2": 45.58, "kcal": 62, "elev": null, "temp": 3.7, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-03-15", "start": "07:37", "dist": 0.59, "time": "3:47", "durSec": 227, "pace": "6:22/km", "avgHr": 164, "maxHr": 168, "cad": 177, "vo2": 45.58, "kcal": 41, "elev": null, "temp": 3.8, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-03-15", "start": "07:41", "dist": 9.44, "time": "47:05", "durSec": 2825, "pace": "4:59/km", "avgHr": 178, "maxHr": 186, "cad": 155, "vo2": 45.58, "kcal": 626, "elev": 25.2, "temp": 3.9, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-03-17", "start": "20:42", "dist": 5.25, "time": "32:16", "durSec": 1936, "pace": "6:09/km", "avgHr": 140, "maxHr": 161, "cad": 169, "vo2": null, "kcal": 339, "elev": null, "temp": 6.9, "zones": [0, 746, 0, 0, 0], "type": "z2"}, {"date": "2026-03-20", "start": "19:06", "dist": 4.02, "time": "22:18", "durSec": 1338, "pace": "5:33/km", "avgHr": 167, "maxHr": 179, "cad": 175, "vo2": 45.98, "kcal": 334, "elev": null, "temp": null, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-03-22", "start": "08:40", "dist": 21.36, "time": "1:58:09", "durSec": 7089, "pace": "5:32/km", "avgHr": 167, "maxHr": 180, "cad": 172, "vo2": 46.44, "kcal": 1411, "elev": 121.9, "temp": 5.2, "zones": [0, 0, 0, 1333, 0], "type": "race"}, {"date": "2026-03-27", "start": "18:53", "dist": 5.01, "time": "34:58", "durSec": 2098, "pace": "6:59/km", "avgHr": 138, "maxHr": 154, "cad": 163, "vo2": null, "kcal": 323, "elev": null, "temp": 12.9, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-03-28", "start": "08:54", "dist": 5.02, "time": "36:35", "durSec": 2195, "pace": "7:17/km", "avgHr": 152, "maxHr": 162, "cad": 167, "vo2": 46.51, "kcal": 320, "elev": 24.8, "temp": 7.1, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-03-29", "start": "15:42", "dist": 8.33, "time": "51:36", "durSec": 3096, "pace": "6:12/km", "avgHr": 154, "maxHr": 168, "cad": 167, "vo2": 46.51, "kcal": 574, "elev": 64.7, "temp": 17.4, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-03-30", "start": "18:14", "dist": 4.27, "time": "29:05", "durSec": 1745, "pace": "6:49/km", "avgHr": 144, "maxHr": 161, "cad": 122, "vo2": null, "kcal": 290, "elev": null, "temp": 16.3, "zones": [0, 0, 391, 0, 0], "type": "z2"}, {"date": "2026-04-01", "start": "19:10", "dist": 4.01, "time": "30:24", "durSec": 1824, "pace": "7:35/km", "avgHr": 130, "maxHr": 157, "cad": 131, "vo2": 46.62, "kcal": 242, "elev": 17.9, "temp": 11.7, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-04-03", "start": "19:55", "dist": 6.74, "time": "40:16", "durSec": 2416, "pace": "5:59/km", "avgHr": 160, "maxHr": 180, "cad": 165, "vo2": 46.99, "kcal": 431, "elev": null, "temp": 14.6, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-04-05", "start": "08:40", "dist": 10.01, "time": "54:06", "durSec": 3246, "pace": "5:24/km", "avgHr": 166, "maxHr": 180, "cad": 175, "vo2": 47.58, "kcal": 634, "elev": 23.9, "temp": 8.1, "zones": [0, 0, 0, 314, 0], "type": "tempo"}, {"date": "2026-04-07", "start": "18:45", "dist": 0.34, "time": "2:14", "durSec": 134, "pace": "6:33/km", "avgHr": 137, "maxHr": 140, "cad": 159, "vo2": 48.4, "kcal": 24, "elev": null, "temp": 9.7, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-04-07", "start": "18:48", "dist": 1.35, "time": "8:36", "durSec": 516, "pace": "6:21/km", "avgHr": 134, "maxHr": 152, "cad": 158, "vo2": 48.4, "kcal": 90, "elev": null, "temp": 9.6, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-04-07", "start": "18:57", "dist": 5.27, "time": "31:45", "durSec": 1905, "pace": "6:01/km", "avgHr": 155, "maxHr": 174, "cad": 157, "vo2": 48.4, "kcal": 335, "elev": null, "temp": 9.4, "zones": [0, 0, 328, 0, 0], "type": "tempo"}, {"date": "2026-04-11", "start": "08:18", "dist": 6.06, "time": "35:29", "durSec": 2129, "pace": "5:51/km", "avgHr": 147, "maxHr": 170, "cad": 170, "vo2": 48.76, "kcal": 393, "elev": 65.3, "temp": 10.6, "zones": [331, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-04-12", "start": "09:44", "dist": 10.01, "time": "53:08", "durSec": 3188, "pace": "5:18/km", "avgHr": 166, "maxHr": 180, "cad": 174, "vo2": 49.03, "kcal": 632, "elev": 13.0, "temp": 12.2, "zones": [0, 0, 324, 0, 0], "type": "tempo"}, {"date": "2026-04-14", "start": "19:09", "dist": 5.02, "time": "33:04", "durSec": 1984, "pace": "6:35/km", "avgHr": 142, "maxHr": 152, "cad": 160, "vo2": 49.04, "kcal": 321, "elev": 32.6, "temp": 20.7, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-04-16", "start": "18:31", "dist": 6.01, "time": "38:47", "durSec": 2327, "pace": "6:27/km", "avgHr": 138, "maxHr": 150, "cad": 174, "vo2": null, "kcal": 379, "elev": null, "temp": 22.4, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-04-18", "start": "11:18", "dist": 15.76, "time": "1:37:08", "durSec": 5828, "pace": "6:10/km", "avgHr": 159, "maxHr": 179, "cad": 168, "vo2": 49.33, "kcal": 1064, "elev": 76.0, "temp": 20.3, "zones": [0, 0, 0, 0, 0], "type": "long"}, {"date": "2026-04-21", "start": "19:33", "dist": 7.79, "time": "50:44", "durSec": 3044, "pace": "6:31/km", "avgHr": 145, "maxHr": 161, "cad": 170, "vo2": 49.07, "kcal": 502, "elev": 67.2, "temp": 12.3, "zones": [0, 405, 0, 0, 0], "type": "z2"}, {"date": "2026-04-23", "start": "18:55", "dist": 5.76, "time": "35:03", "durSec": 2103, "pace": "6:05/km", "avgHr": 147, "maxHr": 174, "cad": 171, "vo2": 49.47, "kcal": 371, "elev": null, "temp": 17.4, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-04-25", "start": "20:12", "dist": 10.01, "time": "1:05:05", "durSec": 3905, "pace": "6:30/km", "avgHr": 160, "maxHr": 180, "cad": 172, "vo2": 49.69, "kcal": 628, "elev": 46.8, "temp": 17.3, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-04-25", "start": "21:21", "dist": 0.57, "time": "4:00", "durSec": 240, "pace": "6:59/km", "avgHr": 150, "maxHr": 157, "cad": 173, "vo2": 49.69, "kcal": 35, "elev": null, "temp": 16.0, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-04-30", "start": "19:37", "dist": 6.02, "time": "32:18", "durSec": 1938, "pace": "5:22/km", "avgHr": 160, "maxHr": 170, "cad": 173, "vo2": 49.34, "kcal": 377, "elev": 10.3, "temp": 16.6, "zones": [0, 0, 307, 326, 0], "type": "tempo"}, {"date": "2026-05-01", "start": "18:08", "dist": 7.83, "time": "46:56", "durSec": 2816, "pace": "5:59/km", "avgHr": 139, "maxHr": 151, "cad": 149, "vo2": null, "kcal": 490, "elev": null, "temp": 20.7, "zones": [0, 341, 0, 0, 0], "type": "z2"}, {"date": "2026-05-03", "start": "16:30", "dist": 6.13, "time": "32:52", "durSec": 1972, "pace": "5:22/km", "avgHr": 161, "maxHr": 175, "cad": 174, "vo2": 49.52, "kcal": 386, "elev": 11.4, "temp": 14.3, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-05", "start": "08:48", "dist": 6.72, "time": "37:54", "durSec": 2274, "pace": "5:39/km", "avgHr": 154, "maxHr": 175, "cad": 163, "vo2": 49.79, "kcal": 423, "elev": null, "temp": 12.4, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-06", "start": "18:43", "dist": 6.59, "time": "41:23", "durSec": 2483, "pace": "6:17/km", "avgHr": 143, "maxHr": 154, "cad": 171, "vo2": 49.95, "kcal": 409, "elev": 16.6, "temp": 19.7, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-05-09", "start": "20:22", "dist": 10.01, "time": "1:02:25", "durSec": 3745, "pace": "6:14/km", "avgHr": 143, "maxHr": 176, "cad": 167, "vo2": 50.26, "kcal": 627, "elev": 42.0, "temp": 15.4, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-05-10", "start": "09:29", "dist": 6.06, "time": "31:15", "durSec": 1875, "pace": "5:10/km", "avgHr": 172, "maxHr": 186, "cad": 176, "vo2": 50.27, "kcal": 388, "elev": 8.8, "temp": 16.8, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-13", "start": "19:26", "dist": 6.02, "time": "38:07", "durSec": 2287, "pace": "6:20/km", "avgHr": 146, "maxHr": 164, "cad": 171, "vo2": 50.11, "kcal": 374, "elev": 8.8, "temp": 19.7, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-05-16", "start": "08:21", "dist": 6.52, "time": "37:33", "durSec": 2253, "pace": "5:45/km", "avgHr": 158, "maxHr": 181, "cad": 157, "vo2": 50.32, "kcal": 417, "elev": null, "temp": 19.7, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-17", "start": "18:42", "dist": 3.38, "time": "23:26", "durSec": 1406, "pace": "6:56/km", "avgHr": 133, "maxHr": 142, "cad": 171, "vo2": 50.16, "kcal": 211, "elev": 6.0, "temp": 23.7, "zones": [0, 436, 0, 0, 0], "type": "z2"}, {"date": "2026-05-19", "start": "20:28", "dist": 7.01, "time": "42:18", "durSec": 2538, "pace": "6:02/km", "avgHr": 147, "maxHr": 174, "cad": 173, "vo2": 50.18, "kcal": 435, "elev": 14.3, "temp": 20.4, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-05-24", "start": "09:08", "dist": 4.06, "time": "23:32", "durSec": 1412, "pace": "5:48/km", "avgHr": 149, "maxHr": 164, "cad": 178, "vo2": 49.84, "kcal": 256, "elev": 51.9, "temp": 20.2, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-24", "start": "09:34", "dist": 4.66, "time": "25:59", "durSec": 1559, "pace": "5:35/km", "avgHr": 167, "maxHr": 184, "cad": 135, "vo2": 49.84, "kcal": 300, "elev": 14.6, "temp": 21.0, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-29", "start": "19:47", "dist": 5.97, "time": "37:28", "durSec": 2248, "pace": "6:16/km", "avgHr": 135, "maxHr": 159, "cad": 168, "vo2": 50.22, "kcal": 367, "elev": 19.1, "temp": 21.6, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-05-30", "start": "07:50", "dist": 0.63, "time": "4:19", "durSec": 259, "pace": "6:50/km", "avgHr": 136, "maxHr": 167, "cad": 150, "vo2": 50.05, "kcal": 43, "elev": 14.8, "temp": 17.9, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-05-30", "start": "08:09", "dist": 10.16, "time": "52:13", "durSec": 3133, "pace": "5:08/km", "avgHr": 182, "maxHr": 197, "cad": 151, "vo2": 50.05, "kcal": 671, "elev": 39.8, "temp": 18.6, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-05-31", "start": "07:58", "dist": 4.02, "time": "22:52", "durSec": 1372, "pace": "5:41/km", "avgHr": 151, "maxHr": 162, "cad": 174, "vo2": 50.12, "kcal": 252, "elev": 3.0, "temp": 20.1, "zones": [0, 0, 305, 0, 0], "type": "tempo"}, {"date": "2026-05-31", "start": "08:28", "dist": 1.52, "time": "9:44", "durSec": 584, "pace": "6:24/km", "avgHr": 149, "maxHr": 157, "cad": 170, "vo2": 50.12, "kcal": 103, "elev": 11.1, "temp": 21.3, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-06-02", "start": "21:32", "dist": 2.41, "time": "17:54", "durSec": 1074, "pace": "7:26/km", "avgHr": 117, "maxHr": 152, "cad": 146, "vo2": 49.8, "kcal": 137, "elev": 2.2, "temp": 24.1, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-06-03", "start": "16:16", "dist": 6.04, "time": "37:13", "durSec": 2233, "pace": "6:09/km", "avgHr": 153, "maxHr": 172, "cad": 167, "vo2": 49.67, "kcal": 387, "elev": 17.7, "temp": 27.8, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-06-05", "start": "18:34", "dist": 7.92, "time": "45:42", "durSec": 2742, "pace": "5:46/km", "avgHr": 154, "maxHr": 173, "cad": 172, "vo2": 49.61, "kcal": 498, "elev": 23.2, "temp": 22.0, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-06", "start": "16:54", "dist": 6.06, "time": "1:03:57", "durSec": 3837, "pace": "10:33/km", "avgHr": 129, "maxHr": 156, "cad": 132, "vo2": 49.66, "kcal": 498, "elev": 308.7, "temp": 27.0, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-06-07", "start": "07:45", "dist": 10.14, "time": "1:03:23", "durSec": 3803, "pace": "6:15/km", "avgHr": 152, "maxHr": 171, "cad": 171, "vo2": 49.48, "kcal": 662, "elev": 44.6, "temp": 19.7, "zones": [0, 0, 712, 0, 0], "type": "easy"}, {"date": "2026-06-09", "start": "19:38", "dist": 5.02, "time": "30:59", "durSec": 1859, "pace": "6:11/km", "avgHr": 139, "maxHr": 152, "cad": 171, "vo2": null, "kcal": 319, "elev": null, "temp": 21.0, "zones": [0, 733, 0, 0, 0], "type": "z2"}, {"date": "2026-06-10", "start": "18:49", "dist": 6.15, "time": "39:01", "durSec": 2341, "pace": "6:21/km", "avgHr": 146, "maxHr": 157, "cad": 171, "vo2": 49.52, "kcal": 385, "elev": 28.1, "temp": 21.4, "zones": [0, 382, 0, 0, 0], "type": "easy"}, {"date": "2026-06-11", "start": "19:32", "dist": 4.5, "time": "38:53", "durSec": 2333, "pace": "8:39/km", "avgHr": 122, "maxHr": 156, "cad": 153, "vo2": 49.52, "kcal": 282, "elev": 25.8, "temp": 20.9, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-06-12", "start": "18:47", "dist": 5.15, "time": "30:00", "durSec": 1800, "pace": "5:49/km", "avgHr": 150, "maxHr": 167, "cad": 170, "vo2": 49.77, "kcal": 324, "elev": 15.1, "temp": 23.8, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-14", "start": "08:31", "dist": 7.92, "time": "45:37", "durSec": 2737, "pace": "5:46/km", "avgHr": 166, "maxHr": 183, "cad": 173, "vo2": 49.59, "kcal": 516, "elev": 16.5, "temp": 21.9, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-16", "start": "21:14", "dist": 3.38, "time": "20:43", "durSec": 1243, "pace": "6:08/km", "avgHr": 148, "maxHr": 162, "cad": 171, "vo2": 49.59, "kcal": 215, "elev": 24.3, "temp": 25.7, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-06-17", "start": "18:57", "dist": 5.05, "time": "30:25", "durSec": 1825, "pace": "6:01/km", "avgHr": 153, "maxHr": 170, "cad": 171, "vo2": 49.46, "kcal": 314, "elev": 11.2, "temp": 27.5, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-06-18", "start": "19:40", "dist": 5.31, "time": "30:10", "durSec": 1810, "pace": "5:41/km", "avgHr": 163, "maxHr": 183, "cad": 172, "vo2": 49.37, "kcal": 346, "elev": 11.3, "temp": 26.9, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-24", "start": "19:51", "dist": 5.02, "time": "27:59", "durSec": 1679, "pace": "5:35/km", "avgHr": 155, "maxHr": 175, "cad": 172, "vo2": 49.18, "kcal": 323, "elev": 4.3, "temp": 24.2, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-27", "start": "08:08", "dist": 4.11, "time": "22:39", "durSec": 1359, "pace": "5:30/km", "avgHr": 152, "maxHr": 173, "cad": 188, "vo2": 49.36, "kcal": 267, "elev": 19.5, "temp": 19.1, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-28", "start": "07:44", "dist": 13.02, "time": "1:23:13", "durSec": 4993, "pace": "6:23/km", "avgHr": 158, "maxHr": 177, "cad": 165, "vo2": 49.45, "kcal": 895, "elev": 65.8, "temp": 22.5, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-06-30", "start": "05:55", "dist": 5.02, "time": "31:25", "durSec": 1885, "pace": "6:16/km", "avgHr": 143, "maxHr": 160, "cad": 170, "vo2": 49.86, "kcal": 323, "elev": 42.4, "temp": 20.8, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-07-02", "start": "08:44", "dist": 2.4, "time": "15:14", "durSec": 914, "pace": "6:21/km", "avgHr": 140, "maxHr": 154, "cad": 174, "vo2": 50.02, "kcal": 155, "elev": 23.1, "temp": 22.6, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-07-02", "start": "09:10", "dist": 2.86, "time": "14:06", "durSec": 846, "pace": "4:56/km", "avgHr": 154, "maxHr": 170, "cad": 171, "vo2": 50.02, "kcal": 176, "elev": 16.3, "temp": 23.4, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-07-03", "start": "06:36", "dist": 5.03, "time": "28:30", "durSec": 1710, "pace": "5:40/km", "avgHr": 147, "maxHr": 170, "cad": 176, "vo2": 50.5, "kcal": 318, "elev": 4.5, "temp": 21.0, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-07-04", "start": "07:07", "dist": 2.54, "time": "14:05", "durSec": 845, "pace": "5:33/km", "avgHr": 149, "maxHr": 155, "cad": 177, "vo2": 50.63, "kcal": 163, "elev": 0.9, "temp": 22.1, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-07-04", "start": "07:26", "dist": 2.0, "time": "14:26", "durSec": 866, "pace": "7:13/km", "avgHr": 142, "maxHr": 170, "cad": 177, "vo2": 50.63, "kcal": 162, "elev": 57.2, "temp": 22.5, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-07-06", "start": "18:53", "dist": 5.08, "time": "31:04", "durSec": 1864, "pace": "6:07/km", "avgHr": 149, "maxHr": 167, "cad": 175, "vo2": null, "kcal": 327, "elev": null, "temp": 25.4, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-07-08", "start": "19:04", "dist": 2.36, "time": "22:02", "durSec": 1322, "pace": "9:21/km", "avgHr": 120, "maxHr": 134, "cad": 165, "vo2": 50.73, "kcal": 157, "elev": 9.0, "temp": 25.0, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-07-10", "start": "18:46", "dist": 5.2, "time": "30:33", "durSec": 1833, "pace": "5:53/km", "avgHr": 154, "maxHr": 171, "cad": 172, "vo2": 50.53, "kcal": 335, "elev": 13.7, "temp": 26.3, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-07-12", "start": "08:14", "dist": 5.02, "time": "32:44", "durSec": 1964, "pace": "6:31/km", "avgHr": 147, "maxHr": 166, "cad": 170, "vo2": 50.42, "kcal": 331, "elev": 25.5, "temp": 27.9, "zones": [0, 0, 385, 0, 0], "type": "easy"}, {"date": "2026-07-13", "start": "18:42", "dist": 4.43, "time": "30:08", "durSec": 1808, "pace": "6:48/km", "avgHr": 134, "maxHr": 142, "cad": 166, "vo2": null, "kcal": 287, "elev": null, "temp": 30.1, "zones": [0, 816, 0, 0, 0], "type": "z2"}, {"date": "2026-07-17", "start": "19:32", "dist": 4.34, "time": "25:50", "durSec": 1550, "pace": "5:57/km", "avgHr": 154, "maxHr": 176, "cad": 167, "vo2": 51.34, "kcal": 285, "elev": 24.0, "temp": 26.3, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-07-18", "start": "13:09", "dist": 5.16, "time": "30:25", "durSec": 1825, "pace": "5:54/km", "avgHr": 153, "maxHr": 168, "cad": 169, "vo2": 51.33, "kcal": 338, "elev": 22.8, "temp": 24.7, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-07-19", "start": "09:24", "dist": 5.02, "time": "30:32", "durSec": 1832, "pace": "6:05/km", "avgHr": 149, "maxHr": 168, "cad": 125, "vo2": 51.15, "kcal": 330, "elev": 31.8, "temp": 24.4, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-07-22", "start": "19:24", "dist": 6.42, "time": "42:28", "durSec": 2548, "pace": "6:37/km", "avgHr": 124, "maxHr": 139, "cad": 165, "vo2": null, "kcal": 419, "elev": null, "temp": 26.8, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-07-24", "start": "19:19", "dist": 4.01, "time": "24:20", "durSec": 1460, "pace": "6:04/km", "avgHr": 151, "maxHr": 175, "cad": 165, "vo2": 51.15, "kcal": 268, "elev": 24.0, "temp": 28.6, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-07-25", "start": "07:35", "dist": 7.01, "time": "43:35", "durSec": 2615, "pace": "6:13/km", "avgHr": 157, "maxHr": 176, "cad": 169, "vo2": 51.0, "kcal": 491, "elev": 11.8, "temp": 25.7, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-07-29", "start": "18:45", "dist": 6.0, "time": "38:37", "durSec": 2317, "pace": "6:26/km", "avgHr": 151, "maxHr": 175, "cad": 167, "vo2": 50.29, "kcal": 419, "elev": 20.3, "temp": 27.9, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-07-31", "start": "22:22", "dist": 1.28, "time": "8:30", "durSec": 510, "pace": "6:39/km", "avgHr": 139, "maxHr": 154, "cad": 168, "vo2": 49.72, "kcal": 82, "elev": 11.1, "temp": 26.6, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-08-05", "start": "18:30", "dist": 4.42, "time": "30:04", "durSec": 1804, "pace": "6:49/km", "avgHr": 133, "maxHr": 160, "cad": 170, "vo2": null, "kcal": 283, "elev": null, "temp": 33.6, "zones": [0, 401, 0, 0, 0], "type": "z2"}, {"date": "2026-08-07", "start": "18:19", "dist": 0.26, "time": "1:57", "durSec": 117, "pace": "7:21/km", "avgHr": 117, "maxHr": 119, "cad": 162, "vo2": null, "kcal": 18, "elev": null, "temp": 34.8, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-08-07", "start": "18:23", "dist": 4.47, "time": "30:13", "durSec": 1813, "pace": "6:46/km", "avgHr": 132, "maxHr": 177, "cad": 171, "vo2": null, "kcal": 285, "elev": null, "temp": 34.8, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-08-08", "start": "07:34", "dist": 5.07, "time": "32:16", "durSec": 1936, "pace": "6:22/km", "avgHr": 153, "maxHr": 167, "cad": 169, "vo2": 48.03, "kcal": 340, "elev": 19.5, "temp": 27.5, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-08-09", "start": "07:49", "dist": 8.41, "time": "56:07", "durSec": 3367, "pace": "6:40/km", "avgHr": 149, "maxHr": 171, "cad": 166, "vo2": 48.19, "kcal": 557, "elev": 62.3, "temp": 24.1, "zones": [0, 373, 0, 0, 0], "type": "easy"}, {"date": "2026-08-11", "start": "18:49", "dist": 5.03, "time": "30:17", "durSec": 1817, "pace": "6:02/km", "avgHr": 155, "maxHr": 172, "cad": 167, "vo2": 48.02, "kcal": 335, "elev": 36.7, "temp": 28.1, "zones": [0, 0, 343, 0, 0], "type": "tempo"}, {"date": "2026-08-12", "start": "18:54", "dist": 5.01, "time": "31:18", "durSec": 1878, "pace": "6:15/km", "avgHr": 150, "maxHr": 167, "cad": 175, "vo2": 48.17, "kcal": 323, "elev": 15.5, "temp": 26.9, "zones": [0, 397, 359, 0, 0], "type": "easy"}, {"date": "2026-08-13", "start": "18:54", "dist": 8.15, "time": "52:09", "durSec": 3129, "pace": "6:24/km", "avgHr": 153, "maxHr": 171, "cad": 175, "vo2": 48.05, "kcal": 555, "elev": 19.0, "temp": 27.4, "zones": [0, 0, 0, 0, 0], "type": "easy"}, {"date": "2026-08-15", "start": "08:09", "dist": 8.16, "time": "44:32", "durSec": 2672, "pace": "5:27/km", "avgHr": 165, "maxHr": 179, "cad": 172, "vo2": 47.99, "kcal": 530, "elev": 9.3, "temp": 24.2, "zones": [0, 0, 329, 0, 0], "type": "tempo"}, {"date": "2026-08-17", "start": "09:30", "dist": 10.14, "time": "1:02:33", "durSec": 3753, "pace": "6:10/km", "avgHr": 158, "maxHr": 174, "cad": 174, "vo2": 47.92, "kcal": 764, "elev": 238.7, "temp": 24.9, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-08-20", "start": "19:01", "dist": 5.05, "time": "29:11", "durSec": 1751, "pace": "5:47/km", "avgHr": 155, "maxHr": 169, "cad": 172, "vo2": 47.79, "kcal": 327, "elev": 29.2, "temp": 25.4, "zones": [0, 372, 694, 330, 0], "type": "tempo"}, {"date": "2026-08-23", "start": "08:40", "dist": 12.01, "time": "1:20:19", "durSec": 4819, "pace": "6:41/km", "avgHr": 157, "maxHr": 179, "cad": 167, "vo2": 47.77, "kcal": 834, "elev": 20.0, "temp": 25.9, "zones": [0, 1671, 753, 1589, 0], "type": "tempo"}, {"date": "2026-08-25", "start": "18:59", "dist": 0.4, "time": "2:29", "durSec": 149, "pace": "6:10/km", "avgHr": 135, "maxHr": 148, "cad": 165, "vo2": 48.53, "kcal": 25, "elev": 0.1, "temp": 27.8, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-08-25", "start": "19:03", "dist": 4.42, "time": "28:13", "durSec": 1693, "pace": "6:23/km", "avgHr": 155, "maxHr": 176, "cad": 162, "vo2": 48.53, "kcal": 288, "elev": null, "temp": 27.7, "zones": [0, 852, 0, 668, 0], "type": "tempo"}, {"date": "2026-08-27", "start": "20:32", "dist": 6.01, "time": "39:59", "durSec": 2399, "pace": "6:39/km", "avgHr": 141, "maxHr": 172, "cad": 173, "vo2": 48.82, "kcal": 387, "elev": 7.8, "temp": 26.5, "zones": [0, 0, 382, 353, 0], "type": "z2"}, {"date": "2026-08-29", "start": "08:30", "dist": 12.11, "time": "1:18:46", "durSec": 4726, "pace": "6:30/km", "avgHr": 138, "maxHr": 177, "cad": 179, "vo2": null, "kcal": 785, "elev": null, "temp": 25.3, "zones": [0, 3134, 358, 0, 0], "type": "z2"}, {"date": "2026-08-31", "start": "19:29", "dist": 5.14, "time": "34:16", "durSec": 2056, "pace": "6:40/km", "avgHr": 133, "maxHr": 147, "cad": 171, "vo2": null, "kcal": 334, "elev": null, "temp": 22.8, "zones": [766, 1204, 0, 0, 0], "type": "z2"}, {"date": "2026-09-02", "start": "19:09", "dist": 5.25, "time": "30:49", "durSec": 1849, "pace": "5:52/km", "avgHr": 157, "maxHr": 177, "cad": 171, "vo2": 49.48, "kcal": 352, "elev": null, "temp": null, "zones": [0, 361, 404, 995, 0], "type": "tempo"}, {"date": "2026-09-05", "start": "19:38", "dist": 6.04, "time": "36:52", "durSec": 2212, "pace": "6:06/km", "avgHr": 149, "maxHr": 174, "cad": 174, "vo2": 49.53, "kcal": 390, "elev": 17.2, "temp": 22.7, "zones": [0, 374, 1104, 0, 0], "type": "easy"}, {"date": "2026-09-06", "start": "07:20", "dist": 13.97, "time": "1:21:42", "durSec": 4902, "pace": "5:51/km", "avgHr": 159, "maxHr": 173, "cad": 178, "vo2": 49.55, "kcal": 909, "elev": 12.5, "temp": 18.7, "zones": [0, 0, 1736, 2142, 0], "type": "tempo"}, {"date": "2026-09-08", "start": "19:48", "dist": 5.7, "time": "34:28", "durSec": 2068, "pace": "6:03/km", "avgHr": 153, "maxHr": 174, "cad": 169, "vo2": 49.65, "kcal": 379, "elev": null, "temp": 23.8, "zones": [0, 798, 332, 320, 0], "type": "easy"}, {"date": "2026-09-10", "start": "18:24", "dist": 7.02, "time": "39:40", "durSec": 2380, "pace": "5:39/km", "avgHr": 138, "maxHr": 149, "cad": 177, "vo2": null, "kcal": 461, "elev": null, "temp": 21.4, "zones": [349, 1693, 0, 0, 0], "type": "z2"}, {"date": "2026-09-13", "start": "08:57", "dist": 16.02, "time": "1:35:00", "durSec": 5700, "pace": "5:56/km", "avgHr": 156, "maxHr": 175, "cad": 172, "vo2": 49.27, "kcal": 1033, "elev": 17.2, "temp": 19.2, "zones": [0, 1091, 2143, 1719, 0], "type": "long"}, {"date": "2026-09-15", "start": "05:59", "dist": 5.02, "time": "31:17", "durSec": 1877, "pace": "6:14/km", "avgHr": 143, "maxHr": 155, "cad": 170, "vo2": 49.6, "kcal": 326, "elev": 30.5, "temp": 14.6, "zones": [0, 817, 702, 0, 0], "type": "z2"}, {"date": "2026-09-17", "start": "19:19", "dist": 5.46, "time": "36:53", "durSec": 2213, "pace": "6:45/km", "avgHr": 147, "maxHr": 174, "cad": 154, "vo2": 49.74, "kcal": 362, "elev": 14.6, "temp": 23.1, "zones": [415, 411, 339, 643, 0], "type": "easy"}, {"date": "2026-09-19", "start": "17:42", "dist": 5.13, "time": "30:36", "durSec": 1836, "pace": "5:58/km", "avgHr": 147, "maxHr": 160, "cad": 175, "vo2": 49.52, "kcal": 330, "elev": 10.3, "temp": 26.5, "zones": [0, 702, 349, 0, 0], "type": "easy"}, {"date": "2026-09-20", "start": "07:54", "dist": 10.68, "time": "1:05:18", "durSec": 3918, "pace": "6:07/km", "avgHr": 152, "maxHr": 166, "cad": 180, "vo2": 49.53, "kcal": 697, "elev": 15.3, "temp": 18.3, "zones": [0, 363, 2902, 0, 0], "type": "easy"}, {"date": "2026-09-22", "start": "21:31", "dist": 5.19, "time": "31:49", "durSec": 1909, "pace": "6:08/km", "avgHr": 146, "maxHr": 168, "cad": 163, "vo2": 49.63, "kcal": 334, "elev": null, "temp": 22.5, "zones": [420, 411, 1000, 0, 0], "type": "easy"}, {"date": "2026-09-24", "start": "07:30", "dist": 11.23, "time": "1:04:32", "durSec": 3872, "pace": "5:45/km", "avgHr": 154, "maxHr": 181, "cad": 177, "vo2": 49.59, "kcal": 733, "elev": 31.2, "temp": 17.0, "zones": [351, 0, 2123, 652, 0], "type": "tempo"}, {"date": "2026-09-26", "start": "07:42", "dist": 6.07, "time": "36:48", "durSec": 2208, "pace": "6:04/km", "avgHr": 149, "maxHr": 162, "cad": 175, "vo2": 49.58, "kcal": 392, "elev": 36.1, "temp": 17.0, "zones": [0, 368, 1816, 0, 0], "type": "easy"}, {"date": "2026-09-27", "start": "09:12", "dist": 8.41, "time": "53:12", "durSec": 3192, "pace": "6:19/km", "avgHr": 149, "maxHr": 164, "cad": 175, "vo2": 49.47, "kcal": 543, "elev": 27.6, "temp": 20.6, "zones": [0, 1145, 1892, 0, 0], "type": "easy"}, {"date": "2026-09-27", "start": "10:20", "dist": 1.59, "time": "10:19", "durSec": 619, "pace": "6:28/km", "avgHr": 152, "maxHr": 163, "cad": 174, "vo2": 49.47, "kcal": 103, "elev": 5.7, "temp": 22.5, "zones": [0, 0, 384, 0, 0], "type": "easy"}, {"date": "2026-09-29", "start": "21:52", "dist": 3.02, "time": "18:34", "durSec": 1114, "pace": "6:09/km", "avgHr": 142, "maxHr": 163, "cad": 172, "vo2": 49.82, "kcal": 197, "elev": 24.8, "temp": 19.4, "zones": [401, 373, 329, 0, 0], "type": "z2"}, {"date": "2026-10-01", "start": "06:31", "dist": 0.43, "time": "3:16", "durSec": 196, "pace": "7:33/km", "avgHr": 119, "maxHr": 134, "cad": 177, "vo2": null, "kcal": 28, "elev": 2.0, "temp": 19.3, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-10-02", "start": "06:47", "dist": 4.04, "time": "26:32", "durSec": 1592, "pace": "6:34/km", "avgHr": 134, "maxHr": 158, "cad": 171, "vo2": 49.96, "kcal": 272, "elev": 41.6, "temp": 19.2, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-10-03", "start": "08:31", "dist": 1.6, "time": "9:52", "durSec": 592, "pace": "6:09/km", "avgHr": 130, "maxHr": 149, "cad": 173, "vo2": 50.28, "kcal": 104, "elev": 10.9, "temp": 19.9, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-10-05", "start": "09:09", "dist": 18.09, "time": "1:44:52", "durSec": 6292, "pace": "5:48/km", "avgHr": 160, "maxHr": 176, "cad": 177, "vo2": 50.44, "kcal": 1187, "elev": 72.9, "temp": 15.8, "zones": [0, 345, 2431, 2421, 0], "type": "long"}, {"date": "2026-10-07", "start": "18:52", "dist": 4.62, "time": "30:44", "durSec": 1844, "pace": "6:39/km", "avgHr": 143, "maxHr": 167, "cad": 176, "vo2": 50.51, "kcal": 293, "elev": 4.0, "temp": 17.1, "zones": [0, 1236, 0, 0, 0], "type": "z2"}, {"date": "2026-10-10", "start": "09:15", "dist": 2.15, "time": "13:08", "durSec": 788, "pace": "6:06/km", "avgHr": 138, "maxHr": 167, "cad": 176, "vo2": 50.95, "kcal": 138, "elev": 10.0, "temp": 18.0, "zones": [0, 378, 362, 0, 0], "type": "z2"}, {"date": "2026-10-11", "start": "07:23", "dist": 0.22, "time": "1:19", "durSec": 79, "pace": "6:02/km", "avgHr": 175, "maxHr": 179, "cad": 137, "vo2": 50.65, "kcal": 15, "elev": 0.4, "temp": 15.7, "zones": [0, 0, 0, 0, 0], "type": "tempo"}, {"date": "2026-10-11", "start": "07:43", "dist": 0.18, "time": "1:28", "durSec": 88, "pace": "8:04/km", "avgHr": 131, "maxHr": 152, "cad": 175, "vo2": 50.65, "kcal": 12, "elev": null, "temp": 15.9, "zones": [0, 0, 0, 0, 0], "type": "z2"}, {"date": "2026-10-11", "start": "07:45", "dist": 21.06, "time": "2:11:02", "durSec": 7862, "pace": "6:13/km", "avgHr": 176, "maxHr": 194, "cad": 162, "vo2": 50.65, "kcal": 1499, "elev": 40.4, "temp": 16.1, "zones": [0, 0, 0, 2658, 5086], "type": "race"}, {"date": "2026-10-19", "start": "21:35", "dist": 3.4, "time": "23:49", "durSec": 1429, "pace": "7:00/km", "avgHr": 131, "maxHr": 171, "cad": 174, "vo2": 50.94, "kcal": 219, "elev": 20.1, "temp": 14.0, "zones": [859, 401, 0, 0, 0], "type": "z2"}, {"date": "2026-10-21", "start": "18:33", "dist": 4.03, "time": "27:19", "durSec": 1639, "pace": "6:47/km", "avgHr": 138, "maxHr": 145, "cad": 171, "vo2": 50.75, "kcal": 260, "elev": 37.4, "temp": 10.5, "zones": [0, 1621, 0, 0, 0], "type": "z2"}, {"date": "2026-10-24", "start": "08:52", "dist": 7.02, "time": "44:53", "durSec": 2693, "pace": "6:24/km", "avgHr": 142, "maxHr": 169, "cad": 176, "vo2": 51.07, "kcal": 451, "elev": 10.0, "temp": 14.7, "zones": [0, 1992, 0, 323, 0], "type": "z2"}, {"date": "2026-11-05", "start": "18:07", "dist": 4.04, "time": "24:22", "durSec": 1462, "pace": "6:02/km", "avgHr": 158, "maxHr": 178, "cad": 175, "vo2": 49.2, "kcal": 257, "elev": 4.1, "temp": 13.5, "zones": [0, 0, 676, 356, 0], "type": "tempo"}, {"date": "2026-11-06", "start": "14:12", "dist": 5.02, "time": "29:05", "durSec": 1745, "pace": "5:48/km", "avgHr": 162, "maxHr": 172, "cad": 179, "vo2": 48.59, "kcal": 323, "elev": 31.4, "temp": 8.9, "zones": [0, 0, 346, 1033, 0], "type": "tempo"}, {"date": "2026-11-09", "start": "17:50", "dist": 3.51, "time": "20:13", "durSec": 1213, "pace": "5:46/km", "avgHr": 158, "maxHr": 166, "cad": 176, "vo2": 47.59, "kcal": 232, "elev": 13.6, "temp": 10.0, "zones": [339, 0, 0, 685, 0], "type": "tempo"}, {"date": "2026-11-15", "start": "16:57", "dist": 5.02, "time": "29:10", "durSec": 1750, "pace": "5:49/km", "avgHr": 155, "maxHr": 174, "cad": 177, "vo2": 48.32, "kcal": 319, "elev": 10.5, "temp": 13.9, "zones": [0, 362, 709, 670, 0], "type": "tempo"}, {"date": "2026-11-16", "start": "19:25", "dist": 5.09, "time": "33:28", "durSec": 2008, "pace": "6:34/km", "avgHr": 147, "maxHr": 171, "cad": 177, "vo2": 48.29, "kcal": 324, "elev": 5.3, "temp": 12.4, "zones": [0, 1233, 396, 343, 0], "type": "easy"}, {"date": "2026-11-18", "start": "18:10", "dist": 1.22, "time": "8:19", "durSec": 499, "pace": "6:49/km", "avgHr": 151, "maxHr": 163, "cad": 176, "vo2": 48.01, "kcal": 77, "elev": 2.3, "temp": 6.1, "zones": [0, 396, 0, 0, 0], "type": "easy"}, {"date": "2026-11-22", "start": "08:55", "dist": 10.52, "time": "1:11:03", "durSec": 4263, "pace": "6:45/km", "avgHr": 143, "maxHr": 184, "cad": 173, "vo2": 47.63, "kcal": 684, "elev": 71.3, "temp": -3.2, "zones": [434, 2061, 1156, 0, 426], "type": "z2"}, {"date": "2026-11-26", "start": "20:20", "dist": 2.69, "time": "15:15", "durSec": 915, "pace": "5:40/km", "avgHr": 153, "maxHr": 159, "cad": 178, "vo2": 48.22, "kcal": 172, "elev": 4.3, "temp": 10.4, "zones": [0, 0, 345, 0, 0], "type": "tempo"}, {"date": "2026-12-06", "start": "10:45", "dist": 2.14, "time": "12:55", "durSec": 775, "pace": "6:02/km", "avgHr": 159, "maxHr": 168, "cad": 176, "vo2": 47.66, "kcal": 135, "elev": 2.2, "temp": 10.1, "zones": [0, 0, 373, 342, 0], "type": "tempo"}, {"date": "2026-12-12", "start": "08:40", "dist": 6.01, "time": "37:25", "durSec": 2245, "pace": "6:14/km", "avgHr": 153, "maxHr": 171, "cad": 175, "vo2": 47.2, "kcal": 384, "elev": 8.1, "temp": -0.7, "zones": [0, 803, 392, 1044, 0], "type": "easy"}, {"date": "2026-12-17", "start": "18:22", "dist": 4.04, "time": "25:46", "durSec": 1546, "pace": "6:23/km", "avgHr": 146, "maxHr": 156, "cad": 170, "vo2": 47.39, "kcal": 263, "elev": 29.1, "temp": 4.6, "zones": [0, 374, 1154, 0, 0], "type": "easy"}], "removed": [{"row": 2, "date": "2026-03-01", "start": "15:24", "dist": 17.07, "time": "1:55:37", "hr": 163, "cad": 341, "reason": "케이던스 341 spm"}, {"row": 3, "date": "2026-03-03", "start": "19:15", "dist": 0.0, "time": "1:38", "hr": null, "cad": 146, "reason": "0 km"}, {"row": 4, "date": "2026-03-03", "start": "19:17", "dist": 5.01, "time": "36:34", "hr": 144, "cad": 305, "reason": "케이던스 305 spm"}, {"row": 18, "date": "2026-03-24", "start": "21:05", "dist": 4.03, "time": "27:34", "hr": 141, "cad": 299, "reason": "케이던스 299 spm"}, {"row": 49, "date": "2026-05-21", "start": "18:20", "dist": 3.34, "time": "57:10", "hr": 80, "cad": 78, "reason": "심박 80 bpm"}, {"row": 84, "date": "2026-07-17", "start": "19:31", "dist": 4.72, "time": "30:36", "hr": 127, "cad": 263, "reason": "케이던스 263 spm"}, {"row": 86, "date": "2026-07-18", "start": "13:08", "dist": 5.04, "time": "31:30", "hr": 113, "cad": 327, "reason": "케이던스 327 spm"}, {"row": 88, "date": "2026-07-19", "start": "08:40", "dist": 0.0, "time": "0:32", "hr": 56, "cad": null, "reason": "0 km, 심박 56 bpm"}, {"row": 89, "date": "2026-07-19", "start": "08:40", "dist": 0.0, "time": "0:06", "hr": null, "cad": null, "reason": "0 km"}, {"row": 90, "date": "2026-07-19", "start": "09:24", "dist": 5.1, "time": "31:19", "hr": 149, "cad": 291, "reason": "케이던스 291 spm"}, {"row": 93, "date": "2026-07-24", "start": "19:19", "dist": 4.88, "time": "35:52", "hr": 128, "cad": 261, "reason": "케이던스 261 spm"}, {"row": 95, "date": "2026-07-25", "start": "07:35", "dist": 6.87, "time": "45:18", "hr": 156, "cad": 292, "reason": "케이던스 292 spm"}]};
+
+    const TODAY_ISO = '2026-12-18';
+    const TARGET_RACE_ISO = '2027-03-21';
+    const STORAGE_KEY = 'sub150_local_notes_v1';
+    const MONTHS = [
+      '2026-03','2026-04','2026-05','2026-06','2026-07','2026-08',
+      '2026-09','2026-10','2026-11','2026-12','2027-01','2027-02','2027-03'
+    ];
+    const WEEKDAYS_KO = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+
+    const TYPE_META = {
+      z2:    { label: 'Zone 2 저심박', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-500' },
+      easy:  { label: '유산소',        bg: 'bg-sky-50',     text: 'text-sky-700',     border: 'border-sky-200',     dot: 'bg-sky-500' },
+      tempo: { label: '템포·지속주',   bg: 'bg-amber-50',   text: 'text-amber-700',   border: 'border-amber-200',   dot: 'bg-amber-500' },
+      long:  { label: '장거리 15km+',  bg: 'bg-violet-50',  text: 'text-violet-700',  border: 'border-violet-200',  dot: 'bg-violet-600' },
+      race:  { label: '대회 (하프)',   bg: 'bg-rose-50',    text: 'text-rose-700',    border: 'border-rose-200',    dot: 'bg-rose-600' },
+      note:  { label: '메모',          bg: 'bg-slate-100',  text: 'text-slate-700',   border: 'border-slate-300',   dot: 'bg-slate-500' }
+    };
+
+    const ZONE_LABELS = ['<130 bpm', '130–144 (Z2)', '145–159 (Z3)', '160–174 (Z4)', '175+ (Z5)'];
+    const ZONE_COLORS = ['#94A3B8', '#10B981', '#38BDF8', '#F59E0B', '#E11D48'];
+
+    // App State
+    let state = {
+      activeTab: 'calendar',
+      currentMonth: '2026-12',
+      filter: 'all',
+      selectedDate: null,
+      localNotes: loadLocalNotes(),
+      coachTime: 45,
+      coachCond: 'normal',
+      lastRec: null,
+      charts: {}
+    };
+
+    function loadLocalNotes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalNotes(list) {
+      state.localNotes = list;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {
+        // Ignore storage errors inside restricted environments
+      }
+      updateLocalCountBadge();
+      renderAdaptiveCoach();
+    }
+
+    function updateLocalCountBadge() {
+      const el = document.getElementById('localCountBadge');
+      if (el) el.textContent = `로컬 기록 ${state.localNotes.length}건`;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      t.classList.add('opacity-100');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        t.classList.remove('opacity-100');
+        t.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function fmtSec(sec) {
+      const s = Math.max(0, Math.round(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`;
+      return `${m}:${String(r).padStart(2,'0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      })[c]);
+    }
+
+    function parseIsoDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return Date.UTC(y, m - 1, d);
+    }
+
+    function diffDays(laterIso, earlierIso) {
+      return Math.round((parseIsoDate(laterIso) - parseIsoDate(earlierIso)) / 86400000);
+    }
+
+    // Index sheet runs by date
+    const runsByDate = {};
+    RAW_DATA.runs.forEach(r => {
+      if (!runsByDate[r.date]) runsByDate[r.date] = [];
+      runsByDate[r.date].push(r);
+    });
+
+    function getLocalByDate(date) {
+      return state.localNotes.filter(n => n.date === date);
+    }
+
+    // Merge all runs (Google Sheet + Local Workouts) for adaptive coach calculations
+    function getAllCompletedRuns() {
+      const sheet = RAW_DATA.runs.map(r => ({
+        date: r.date,
+        dist: r.dist,
+        avgHr: r.avgHr,
+        type: r.type,
+        vo2: r.vo2,
+        cad: r.cad,
+        pace: r.pace,
+        source: 'sheet'
+      }));
+      const locals = state.localNotes
+        .filter(n => n.type !== 'note' && n.dist && Number(n.dist) > 0)
+        .map(n => ({
+          date: n.date,
+          dist: Number(n.dist),
+          avgHr: n.hr ? Number(n.hr) : null,
+          type: n.type,
+          vo2: null,
+          cad: n.cad ? Number(n.cad) : null,
+          pace: '',
+          source: 'local'
+        }));
+      return [...sheet, ...locals].sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function getPhaseInfo(anchorIso) {
+      if (anchorIso < '2027-01-25') {
+        return { name: 'Phase 1 · Zone 2 기반 회복', short: '기반 회복기', isBase: true, isBuild: false, isTaper: false };
+      }
+      if (anchorIso < '2027-03-01') {
+        return { name: 'Phase 2 · 네거티브 스플릿 템포', short: '빌드업기', isBase: false, isBuild: true, isTaper: false };
+      }
+      return { name: 'Phase 3 · 피크 & 테이퍼링', short: '테이퍼링기', isBase: false, isBuild: false, isTaper: true };
+    }
+
+    // ==================== ADAPTIVE WORKOUT ENGINE ====================
+    function computeAdaptiveWorkout(timeMin, condition) {
+      const allRuns = getAllCompletedRuns();
+      const latestRunDate = allRuns.length ? allRuns[allRuns.length - 1].date : TODAY_ISO;
+      const anchorDate = latestRunDate > TODAY_ISO ? latestRunDate : TODAY_ISO;
+      const lastRun = allRuns.length ? allRuns[allRuns.length - 1] : null;
+      const daysSinceLast = lastRun ? Math.max(0, diffDays(anchorDate, lastRun.date)) : 99;
+
+      // Aggregate same-day distance on lastRun date if multiple small segments existed
+      const lastDayRuns = lastRun ? allRuns.filter(r => r.date === lastRun.date) : [];
+      const lastDayTotalKm = lastDayRuns.reduce((s, r) => s + r.dist, 0);
+
+      // 7-day, 14-day, 30-day windows ending on anchorDate
+      const runs7d = allRuns.filter(r => { const d = diffDays(anchorDate, r.date); return d >= 0 && d < 7; });
+      const runs14d = allRuns.filter(r => { const d = diffDays(anchorDate, r.date); return d >= 0 && d < 14; });
+      const runs30d = allRuns.filter(r => { const d = diffDays(anchorDate, r.date); return d >= 0 && d < 30; });
+
+      const km7d = runs7d.reduce((s, r) => s + r.dist, 0);
+      const km14d = runs14d.reduce((s, r) => s + r.dist, 0);
+      const max30d = runs30d.length ? Math.max(...runs30d.map(r => r.dist)) : 5.0;
+
+      // Latest VO2max
+      const vo2Runs = allRuns.filter(r => r.vo2 !== null);
+      const latestVo2 = vo2Runs.length ? vo2Runs[vo2Runs.length - 1].vo2 : null;
+
+      // Safety checks
+      const lastWasHard = lastRun && (lastRun.type === 'tempo' || lastRun.type === 'race' || (lastRun.avgHr && lastRun.avgHr >= 158));
+      const lastWasLong = lastRun && (lastDayTotalKm >= 10.0 || lastRun.type === 'long' || lastRun.type === 'race');
+      const phase = getPhaseInfo(anchorDate);
+
+      // Strict 30-day max distance cap (+1.5~1.8km max step-up, hard ceiling 18km in training)
+      const safeLongCap = Number(Math.min(Math.max(max30d + 1.5, 6.0), 18.0).toFixed(1));
+      const tempoUnlocked = (
+        condition !== 'tired' &&
+        daysSinceLast <= 3 &&
+        !lastWasHard &&
+        !lastWasLong &&
+        runs14d.length >= 4 &&
+        km14d >= 18 &&
+        timeMin >= 45
+      );
+
+      const guardrails = [];
+      let rec;
+
+      // RULE 1: 4+ days off OR tired/post-night shift => ALWAYS Zone 2 recovery/easy
+      if (daysSinceLast >= 4 || condition === 'tired') {
+        if (daysSinceLast >= 4) guardrails.push(`휴식 ${daysSinceLast}일 경과 안전장치`);
+        if (condition === 'tired') guardrails.push('피로·야근 컨디션 보호');
+        guardrails.push('템포·인터벌 자동 잠금');
+
+        const isShort = timeMin <= 30;
+        const minKm = isShort ? 3.5 : 4.5;
+        const maxKm = isShort ? 4.5 : (condition === 'tired' ? 5.5 : 6.0);
+        const midKm = Number(((minKm + maxKm) / 2).toFixed(1));
+        const estMin = Math.round(midKm * 6.5);
+
+        rec = {
+          badge: 'Zone 2 회복 조깅',
+          type: 'z2',
+          accent: 'emerald',
+          title: `편안한 Zone 2 리커버리 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km`,
+          distRange: `${minKm.toFixed(1)}–${maxKm.toFixed(1)} km`,
+          midDist: midKm,
+          estTime: `약 ${estMin}분`,
+          estTimeStr: `${estMin}:00`,
+          pace: '6:25–6:45/km',
+          hr: '130–144 bpm',
+          hrMid: 138,
+          cad: '172–176 spm',
+          cadMid: 174,
+          breath: '전 구간 코 호흡 유지 (말하기 편한 강도)',
+          supp: maxKm >= 5.5
+            ? '선택: 출발 전 아미노바이탈 아미노샷 2500·3600 / 종료 후 구연산워터'
+            : '가벼운 회복 조깅이므로 물·아미노바이탈 구연산워터 수분 보충만 권장',
+          structure: `워밍업 걷기 2분 → Zone 2 조깅 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km → 쿨다운 스트레칭 5분`,
+          why: condition === 'tired' && daysSinceLast >= 4
+            ? `마지막 러닝(${lastRun.date.slice(5)}, ${lastRun.dist.toFixed(1)}km${lastRun.avgHr ? `, 평균 ${lastRun.avgHr}bpm` : ''}) 이후 ${daysSinceLast}일이 지났고 오늘 컨디션도 피곤한 편이라, 무리한 페이스 대신 심박 130–144 bpm의 가벼운 회복 조깅으로 혈류와 리듬만 깨워줍니다.`
+            : condition === 'tired'
+            ? `야근·피로 누적 상태에서는 강도 훈련의 부상·과심박 위험이 커집니다. 최근 7일 누적 ${km7d.toFixed(1)}km 흐름을 유지하면서 130–144 bpm 코 호흡으로 부담 없이 마무리하세요.`
+            : `마지막 러닝(${lastRun.date.slice(5)}, ${lastRun.dist.toFixed(1)}km${lastRun.avgHr ? `, 평균 ${lastRun.avgHr}bpm` : ''}) 이후 ${daysSinceLast}일 공백이 있어, 바로 속도를 올리기보다 Zone 2로 관절과 유산소 엔진을 먼저 안전하게 예열합니다.`
+        };
+      }
+      // RULE 2: Back-to-back hard or long session guard
+      else if (lastWasHard || lastWasLong) {
+        guardrails.push(lastWasLong ? '전날/직전 장거리 회복 보호' : '연속 고강도 금지 규칙');
+        guardrails.push('템포·인터벌 자동 잠금');
+
+        const allowStrides = condition === 'fresh' && timeMin >= 45 && daysSinceLast >= 2;
+        const minKm = timeMin <= 30 ? 4.0 : 5.0;
+        const maxKm = timeMin <= 30 ? 5.0 : (timeMin >= 60 ? 7.5 : 6.5);
+        const midKm = Number(((minKm + maxKm) / 2).toFixed(1));
+        const estMin = Math.round(midKm * 6.4);
+
+        rec = {
+          badge: allowStrides ? '이지 + 스트라이드' : 'Zone 2 리커버리',
+          type: allowStrides ? 'easy' : 'z2',
+          accent: allowStrides ? 'sky' : 'emerald',
+          title: allowStrides
+            ? `이지런 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km + 스트라이드 4회`
+            : `회복 중심 Zone 2 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km`,
+          distRange: `${minKm.toFixed(1)}–${maxKm.toFixed(1)} km`,
+          midDist: midKm,
+          estTime: `약 ${estMin}분`,
+          estTimeStr: `${estMin}:00`,
+          pace: '6:20–6:45/km',
+          hr: allowStrides ? '132–148 bpm (스트라이드 제외)' : '130–144 bpm',
+          hrMid: 140,
+          cad: '174–177 spm',
+          cadMid: 175,
+          breath: allowStrides ? '이지 구간 코 호흡 → 스트라이드 20초만 2:2 호흡' : '전 구간 코 호흡 유지',
+          supp: '전: 아미노바이탈 아미노샷 2500·3600 / 후: 아미노바이탈 구연산워터',
+          structure: allowStrides
+            ? `Zone 2 이지 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km 완료 후, 80~100m 경쾌한 질주(80% 힘) 4회 × 충분한 걷기 회복`
+            : `부드러운 Zone 2 페이스 유지, 언덕에서는 보폭을 줄이고 케이던스 175 spm 근처만 챙기세요.`,
+          why: `직전 러닝(${lastRun.date.slice(5)}, ${lastDayTotalKm.toFixed(1)}km${lastRun.avgHr ? `, 평균 ${lastRun.avgHr}bpm` : ''})의 부하가 남아 있어 연속 고강도를 피했습니다. 최근 7일 누적은 ${km7d.toFixed(1)}km이며, 오늘은 가벼운 회전으로 피로를 덜어내는 날입니다.`
+        };
+      }
+      // RULE 3: 90min+ Long Run (strictly capped by 30-day max!)
+      else if (timeMin >= 90) {
+        guardrails.push(`30일 최장거리 캡 (${safeLongCap.toFixed(1)}km)`);
+        if (phase.isBase) guardrails.push('기반기 저심박 롱런');
+
+        const minKm = Number(Math.max(safeLongCap - 1.5, 6.0).toFixed(1));
+        const maxKm = safeLongCap;
+        const midKm = Number(((minKm + maxKm) / 2).toFixed(1));
+        const estMin = Math.round(midKm * (phase.isBase ? 6.4 : 6.1));
+
+        rec = {
+          badge: '안전 롱런',
+          type: midKm >= 15 ? 'long' : 'z2',
+          accent: 'violet',
+          title: `안전 롱런 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km`,
+          distRange: `${minKm.toFixed(1)}–${maxKm.toFixed(1)} km`,
+          midDist: midKm,
+          estTime: `약 ${estMin}분`,
+          estTimeStr: fmtSec(estMin * 60),
+          pace: phase.isBase ? '6:15–6:35/km' : '6:15 → 5:35/km (후반 가볍게 네거티브)',
+          hr: phase.isBase ? '136–148 bpm' : '140–160 bpm',
+          hrMid: phase.isBase ? 143 : 151,
+          cad: '174–177 spm',
+          cadMid: 175,
+          breath: '6:00/km 이상 코 호흡 · 이하 진입 시 2:2 호흡 전환',
+          supp: midKm >= 12
+            ? '전: 아미노바이탈 프로 3800 / 중(35~40분): 퍼펙트에너지 5000 or 에너지젤 프로 파인애플맛 / 후: 트리드 리커버리 부스터샷'
+            : '전: 아미노바이탈 아미노샷 2500·3600 / 중·후: 아미노바이탈 구연산워터',
+          structure: phase.isBase
+            ? `초반 3km 편안한 웜업(6:35/km) → 나머지 구간 136–148 bpm 일정 유지 (절대 무리한 속도 금지)`
+            : `전반 70% Zone 2 순항 → 마지막 2~3km만 5:35–5:45/km 네거티브 마무리`,
+          why: `최근 30일 최장거리가 ${max30d.toFixed(1)}km이므로 급격한 거리 점프를 막기 위해 오늘 상한을 ${safeLongCap.toFixed(1)}km로 자동 제한했습니다. 최근 14일 누적 ${km14d.toFixed(1)}km·7일 ${km7d.toFixed(1)}km 기반에서 안전하게 지구력을 쌓습니다.`
+        };
+      }
+      // RULE 4: Unlocked Capped Build-up Tempo (only if 14-day consistency supports it!)
+      else if (tempoUnlocked && (timeMin >= 45 && (condition === 'fresh' || !phase.isBase))) {
+        const capTempoBlock = (phase.isBuild && max30d >= 14 && condition === 'fresh' && timeMin >= 60) ? 7 : (timeMin >= 60 ? 5 : 4);
+        guardrails.push(`템포 블록 ${capTempoBlock}km 상한 캡`);
+        guardrails.push('초반 180+ bpm 방지');
+
+        const wuCd = timeMin >= 60 ? 3.5 : 2.5;
+        const totalMin = Number((capTempoBlock + wuCd - 0.5).toFixed(1));
+        const totalMax = Number((capTempoBlock + wuCd + 0.5).toFixed(1));
+        const safeTotalMax = Math.min(totalMax, safeLongCap);
+        const safeTotalMin = Math.min(totalMin, safeTotalMax - 0.5);
+        const midKm = Number(((safeTotalMin + safeTotalMax) / 2).toFixed(1));
+        const estMin = Math.round(midKm * 5.8);
+
+        rec = {
+          badge: '빌드업 지속주',
+          type: 'tempo',
+          accent: 'amber',
+          title: `빌드업 지속주 ${safeTotalMin.toFixed(1)}–${safeTotalMax.toFixed(1)}km (템포 ${capTempoBlock}km)`,
+          distRange: `${safeTotalMin.toFixed(1)}–${safeTotalMax.toFixed(1)} km`,
+          midDist: midKm,
+          estTime: `약 ${estMin}분`,
+          estTimeStr: `${estMin}:00`,
+          pace: '메인 5:18–5:28/km (전후 6:25/km)',
+          hr: '메인 156–166 bpm (175+ 진입 금지)',
+          hrMid: 158,
+          cad: '175–178 spm',
+          cadMid: 176,
+          breath: '6:00/km 미만 메인 구간 2:2 호흡 고정',
+          supp: '전: 아미노바이탈 프로 3800 + 스포식스 클리어 샷 자몽맛 / 후: 아미노바이탈 골드 4000',
+          structure: `워밍업 Z2 1.5~2km → 지속주 ${capTempoBlock}km (5:18–5:28/km, 175+ bpm 주의) → 쿨다운 Z2 1~1.5km`,
+          why: `최근 14일간 ${runs14d.length}회(${km14d.toFixed(1)}km) 꾸준히 뛰었고 직전 러닝(${lastRun.date.slice(5)}, ${lastRun.dist.toFixed(1)}km)이 무리 없는 강도라 짧은 템포 블록(${capTempoBlock}km 상한)을 열었습니다. 10/11 하프처럼 초반 180+ bpm으로 튀지 않게 억제하세요.`
+        };
+      }
+      // DEFAULT: Safe Aerobic / Zone 2 Base (or Easy + Strides when fresh)
+      else {
+        const wantUnlockNote = (!tempoUnlocked && condition !== 'tired' && timeMin >= 45);
+        if (wantUnlockNote) {
+          guardrails.push('템포 보류 (14일 누적 18km·4회 미달)');
+        }
+        guardrails.push('Zone 2 기반 누적');
+
+        const addStrides = condition === 'fresh' && timeMin >= 45;
+        const rawMin = timeMin <= 30 ? 4.0 : (timeMin <= 45 ? 5.5 : 7.5);
+        const rawMax = timeMin <= 30 ? 5.0 : (timeMin <= 45 ? 7.0 : 9.5);
+        const maxKm = Number(Math.min(rawMax, safeLongCap).toFixed(1));
+        const minKm = Number(Math.min(rawMin, Math.max(maxKm - 1.0, 3.5)).toFixed(1));
+        const midKm = Number(((minKm + maxKm) / 2).toFixed(1));
+        const estMin = Math.round(midKm * 6.3);
+
+        rec = {
+          badge: addStrides ? '이지 + 스트라이드' : 'Zone 2 기반 조깅',
+          type: addStrides ? 'easy' : 'z2',
+          accent: addStrides ? 'sky' : 'emerald',
+          title: addStrides
+            ? `Zone 2 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km + 스트라이드 4회`
+            : `Zone 2 안정 조깅 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km`,
+          distRange: `${minKm.toFixed(1)}–${maxKm.toFixed(1)} km`,
+          midDist: midKm,
+          estTime: `약 ${estMin}분`,
+          estTimeStr: `${estMin}:00`,
+          pace: '6:15–6:40/km',
+          hr: '130–144 bpm',
+          hrMid: 140,
+          cad: '174–177 spm',
+          cadMid: 175,
+          breath: addStrides ? '코 호흡 유지 → 스트라이드 시에만 2:2 호흡' : '전 구간 코 호흡 유지',
+          supp: maxKm >= 7.5
+            ? '전: 아미노바이탈 아미노샷 2500·3600 / 후: 아미노바이탈 구연산워터'
+            : '가벼운 수분 보충 (아미노바이탈 구연산워터 권장)',
+          structure: addStrides
+            ? `코 호흡 Zone 2 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km + 80m 부드러운 스트라이드 4회 (175+ spm 감각 체크)`
+            : `6:20~6:35/km 일정 리듬으로 ${minKm.toFixed(1)}–${maxKm.toFixed(1)}km 완료, 마지막 1km도 심박 148 bpm 이하 유지`,
+          why: `마지막 러닝(${lastRun.date.slice(5)}, ${lastRun.dist.toFixed(1)}km${lastRun.avgHr ? `, 평균 ${lastRun.avgHr}bpm` : ''}) 후 ${daysSinceLast}일 경과, 최근 7일 ${km7d.toFixed(1)}km / 14일 ${km14d.toFixed(1)}km입니다. ${wantUnlockNote ? '아직 14일 꾸준함 기준(4회·18km)을 채우는 중이므로 ' : ''}Zone 2로 VO2max${latestVo2 ? `(현재 ${latestVo2})` : ''} 기반을 안전하게 끌어올리는 구간입니다.`
+        };
+      }
+
+      return {
+        anchorDate, lastRun, daysSinceLast, km7d, km14d, max30d, safeLongCap,
+        latestVo2, phase, runs14dCount: runs14d.length, guardrails, rec
+      };
+    }
+
+    function renderAdaptiveCoach() {
+      const result = computeAdaptiveWorkout(state.coachTime, state.coachCond);
+      state.lastRec = result;
+
+      // Update phase badge & readiness strip
+      document.getElementById('coachPhaseBadge').textContent = `${result.phase.name}`;
+      document.getElementById('readinessStrip').innerHTML = `
+        <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">
+          <div class="text-[10px] text-slate-300">마지막 러닝</div>
+          <div class="text-sm font-extrabold tabular-nums">${result.daysSinceLast === 0 ? '오늘' : result.daysSinceLast + '일 전'}</div>
+        </div>
+        <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">
+          <div class="text-[10px] text-slate-300">최근 7일</div>
+          <div class="text-sm font-extrabold tabular-nums">${result.km7d.toFixed(1)} km</div>
+        </div>
+        <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">
+          <div class="text-[10px] text-slate-300">최근 14일</div>
+          <div class="text-sm font-extrabold tabular-nums">${result.km14d.toFixed(1)} km</div>
+        </div>
+        <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">
+          <div class="text-[10px] text-slate-300">30일 최장 / 상한</div>
+          <div class="text-sm font-extrabold tabular-nums">${result.max30d.toFixed(1)} / ${result.safeLongCap.toFixed(1)}k</div>
+        </div>
+      `;
+
+      const { rec, guardrails } = result;
+      const accentMap = {
+        emerald: { bg: 'bg-emerald-50', border: 'border-emerald-200', badge: 'bg-emerald-600 text-white', text: 'text-emerald-800' },
+        sky:     { bg: 'bg-sky-50',     border: 'border-sky-200',     badge: 'bg-sky-600 text-white',     text: 'text-sky-800' },
+        amber:   { bg: 'bg-amber-50',   border: 'border-amber-200',   badge: 'bg-amber-500 text-white',   text: 'text-amber-900' },
+        violet:  { bg: 'bg-violet-50',  border: 'border-violet-200',  badge: 'bg-violet-600 text-white',  text: 'text-violet-900' }
+      };
+      const ac = accentMap[rec.accent] || accentMap.emerald;
+
+      const guardHtml = guardrails.map(g => `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">
+          <i data-lucide="shield-check" class="w-3 h-3 text-emerald-600"></i>${escapeHtml(g)}
+        </span>`).join('');
+
+      document.getElementById('recommendationOutput').innerHTML = `
+        <div class="rounded-2xl border ${ac.border} ${ac.bg}/60 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${ac.badge}">${escapeHtml(rec.badge)}</span>
+                <span class="text-xs font-semibold text-slate-500 tabular-nums">${rec.estTime} 소요 예상</span>
+              </div>
+              <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(rec.title)}</h3>
+              <div class="flex flex-wrap gap-1.5 mt-2">${guardHtml}</div>
+            </div>
+            <button id="logRecommendedBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm transition shrink-0">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+              오늘 이대로 뛰었어요 / 완료 체크
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div class="bg-white rounded-xl border border-slate-200/80 p-3">
+              <div class="text-[11px] text-slate-500 font-medium">추천 거리</div>
+              <div class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums mt-0.5">${escapeHtml(rec.distRange)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200/80 p-3">
+              <div class="text-[11px] text-slate-500 font-medium">목표 페이스</div>
+              <div class="text-sm sm:text-base font-extrabold text-blue-700 tabular-nums mt-0.5">${escapeHtml(rec.pace)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200/80 p-3">
+              <div class="text-[11px] text-slate-500 font-medium">목표 심박 구간</div>
+              <div class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums mt-0.5">${escapeHtml(rec.hr)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200/80 p-3">
+              <div class="text-[11px] text-slate-500 font-medium">케이던스 큐</div>
+              <div class="text-sm sm:text-base font-extrabold text-violet-700 tabular-nums mt-0.5">${escapeHtml(rec.cad)}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div class="bg-white rounded-xl border border-slate-200/80 p-3.5 space-y-2">
+              <div class="font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="message-square-text" class="w-4 h-4 text-blue-600"></i>
+                왜 이 훈련인가요?
+              </div>
+              <p class="text-slate-700 leading-relaxed">${escapeHtml(rec.why)}</p>
+              <div class="pt-1.5 border-t border-slate-100 text-slate-600">
+                <strong class="text-slate-800">구성:</strong> ${escapeHtml(rec.structure)}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200/80 p-3.5 space-y-2.5">
+              <div>
+                <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                  <i data-lucide="wind" class="w-4 h-4 text-emerald-600"></i>
+                  호흡 큐
+                </div>
+                <p class="text-slate-700 font-semibold">${escapeHtml(rec.breath)}</p>
+              </div>
+              <div class="pt-2 border-t border-slate-100">
+                <div class="font-bold text-slate-900 flex items-center gap-1.5 mb-1">
+                  <i data-lucide="droplets" class="w-4 h-4 text-amber-500"></i>
+                  보충제 타이밍 (보유 라인업)
+                </div>
+                <p class="text-slate-700">${escapeHtml(rec.supp)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const logBtn = document.getElementById('logRecommendedBtn');
+      if (logBtn) {
+        logBtn.addEventListener('click', () => {
+          openAddModal(TODAY_ISO, {
+            type: rec.type,
+            dist: rec.midDist,
+            time: rec.estTimeStr,
+            hr: rec.hrMid,
+            cad: rec.cadMid,
+            note: `[오늘 운동 가능 완료] ${rec.title} · 호흡: ${rec.breath}`
+          });
+        });
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Tab Switching
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['calendar', 'dashboard', 'coaching'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition ${
+          active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+        }`;
+      });
+      if (tab === 'dashboard') {
+        setTimeout(() => renderDashboardCharts(), 30);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Month Selector Setup
+    function initMonthSelect() {
+      const sel = document.getElementById('monthSelect');
+      sel.innerHTML = MONTHS.map(ym => {
+        const [y, m] = ym.split('-');
+        const tag = ym > '2026-12' ? ' (유연 기간)' : '';
+        return `<option value="${ym}">${y}년 ${Number(m)}월${tag}</option>`;
+      }).join('');
+      sel.value = state.currentMonth;
+    }
+
+    function renderCalendar() {
+      const ym = state.currentMonth;
+      const [year, month] = ym.split('-').map(Number);
+      document.getElementById('monthSelect').value = ym;
+
+      const idx = MONTHS.indexOf(ym);
+      document.getElementById('prevMonthBtn').disabled = idx <= 0;
+      document.getElementById('prevMonthBtn').classList.toggle('opacity-40', idx <= 0);
+      document.getElementById('nextMonthBtn').disabled = idx >= MONTHS.length - 1;
+      document.getElementById('nextMonthBtn').classList.toggle('opacity-40', idx >= MONTHS.length - 1);
+
+      const firstDay = new Date(year, month - 1, 1).getDay();
+      const daysInMonth = new Date(year, month, 0).getDate();
+
+      let mKm = 0, mRuns = 0;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${ym}-${String(d).padStart(2,'0')}`;
+        (runsByDate[iso] || []).forEach(r => { mKm += r.dist; mRuns++; });
+        getLocalByDate(iso).forEach(n => { if (n.dist) mKm += Number(n.dist); if (n.type !== 'note') mRuns++; });
+      }
+
+      const sumEl = document.getElementById('calendarMonthSummary');
+      let sumHtml = `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-bold tabular-nums">${mKm.toFixed(1)} km</span>`;
+      sumHtml += `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">${mRuns}회 기록</span>`;
+      if (ym >= '2026-12') {
+        sumHtml += `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">유연 스케줄 · 추천 기반</span>`;
+      }
+      sumEl.innerHTML = sumHtml;
+
+      // Subtle phase banner for Dec 2026 ~ Mar 2027 (NO rigid mandatory workouts!)
+      const phaseNote = document.getElementById('futurePhaseNote');
+      if (ym >= '2026-12') {
+        phaseNote.classList.remove('hidden');
+        document.getElementById('futurePhaseTitle').textContent =
+          ym === '2026-12' ? `${year}년 12월 · 회복 마무리 & Zone 2 재시동` :
+          ym === '2027-01' ? `${year}년 1월 · Phase 1 Zone 2 기반 회복기` :
+          ym === '2027-02' ? `${year}년 2월 · Phase 2 네거티브 스플릿 빌드업기` :
+          `${year}년 3월 · Phase 3 피크 & 테이퍼링 (3/21 목표 하프)`;
+        document.getElementById('futurePhaseDesc').textContent =
+          '고정된 숙제형 일정 대신, 운동 가능한 날 상단의 「오늘 운동 가능」을 눌러 컨디션·휴식 간격에 맞는 안전한 훈련을 생성하세요.';
+      } else {
+        phaseNote.classList.add('hidden');
+      }
+
+      const grid = document.getElementById('calendarGrid');
+      let cells = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        cells += `<div class="bg-slate-50/60 cal-cell"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${ym}-${String(d).padStart(2,'0')}`;
+        const dayOfWeek = (firstDay + d - 1) % 7;
+        const isToday = iso === TODAY_ISO;
+        const isSelected = iso === state.selectedDate;
+        const isSnapshot = iso === '2026-12-17';
+        const isTargetRace = iso === TARGET_RACE_ISO;
+
+        const dayRuns = runsByDate[iso] || [];
+        const dayLocal = getLocalByDate(iso);
+
+        const filteredRuns = dayRuns.filter(r => state.filter === 'all' || r.type === state.filter);
+        const filteredLocal = dayLocal.filter(n => state.filter === 'all' || n.type === state.filter);
+
+        const numClass = dayOfWeek === 0 ? 'text-rose-500' : (dayOfWeek === 6 ? 'text-blue-600' : 'text-slate-700');
+
+        let badges = '';
+        filteredRuns.forEach(r => {
+          const m = TYPE_META[r.type] || TYPE_META.easy;
+          const shortLbl = r.type === 'race' ? `하프 ${r.dist.toFixed(1)}k` : `${r.dist.toFixed(1)}km`;
+          badges += `
+            <div class="px-1.5 py-0.5 rounded-md border text-[10px] sm:text-[11px] font-bold leading-tight truncate flex items-center gap-1 ${m.bg} ${m.text} ${m.border}">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0 ${m.dot}"></span>
+              <span class="truncate tabular-nums">${shortLbl}</span>
+            </div>`;
+        });
+
+        filteredLocal.forEach(n => {
+          const lbl = n.dist ? `✓ ${Number(n.dist).toFixed(1)}k` : '📝 메모';
+          badges += `
+            <div class="px-1.5 py-0.5 rounded-md border border-indigo-300 bg-indigo-50 text-indigo-700 text-[10px] sm:text-[11px] font-bold leading-tight truncate">
+              ${lbl}
+            </div>`;
+        });
+
+        if (isTargetRace) {
+          badges += `
+            <div class="px-1.5 py-0.5 rounded-md border border-dashed border-rose-300 bg-rose-50/70 text-rose-700 text-[10px] font-bold leading-tight truncate">
+              🎯 Sub-150 목표
+            </div>`;
+        }
+
+        cells += `
+          <button type="button" data-date="${iso}" class="cal-cell text-left p-1.5 sm:p-2 flex flex-col gap-1 focus:outline-none ${isSelected ? 'selected' : 'bg-white'}">
+            <div class="flex items-center justify-between w-full">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold tabular-nums ${isToday ? 'bg-blue-600 text-white' : numClass}">${d}</span>
+              ${isSnapshot ? '<span class="hidden sm:inline text-[9px] font-semibold text-slate-400">기준일</span>' : (isToday ? '<span class="hidden sm:inline text-[9px] font-bold text-blue-600">오늘</span>' : '')}
+            </div>
+            <div class="space-y-1 w-full overflow-hidden">${badges}</div>
+          </button>`;
+      }
+
+      const totalCells = firstDay + daysInMonth;
+      const rem = totalCells % 7;
+      if (rem !== 0) {
+        for (let i = 0; i < 7 - rem; i++) {
+          cells += `<div class="bg-slate-50/60 cal-cell"></div>`;
+        }
+      }
+
+      grid.innerHTML = cells;
+      grid.querySelectorAll('button[data-date]').forEach(btn => {
+        btn.addEventListener('click', () => openDrawer(btn.dataset.date));
+      });
+    }
+
+    // Detail Drawer
+    function openDrawer(dateStr) {
+      state.selectedDate = dateStr;
+      renderCalendar();
+
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      document.getElementById('drawerDate').textContent = `${y}년 ${m}월 ${d}일`;
+      document.getElementById('drawerWeekday').textContent = WEEKDAYS_KO[dt.getDay()];
+
+      const dayRuns = runsByDate[dateStr] || [];
+      const dayLocal = getLocalByDate(dateStr);
+
+      let html = '';
+
+      if (dayRuns.length > 0) {
+        dayRuns.forEach(r => {
+          const meta = TYPE_META[r.type] || TYPE_META.easy;
+          const totalZ = r.zones.reduce((a, b) => a + b, 0);
+
+          let zonesHtml = '';
+          if (totalZ > 0) {
+            const bars = r.zones.map((sec, i) => {
+              const pct = (sec / totalZ) * 100;
+              if (pct <= 0) return '';
+              return `<div style="width:${pct.toFixed(1)}%; background:${ZONE_COLORS[i]}" title="${ZONE_LABELS[i]}: ${fmtSec(sec)} (${pct.toFixed(0)}%)" class="h-full first:rounded-l-full last:rounded-r-full"></div>`;
+            }).join('');
+
+            const legend = r.zones.map((sec, i) => {
+              if (sec <= 0) return '';
+              const pct = (sec / totalZ) * 100;
+              return `
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="flex items-center gap-1.5 text-slate-600">
+                    <span class="w-2 h-2 rounded-full" style="background:${ZONE_COLORS[i]}"></span>${ZONE_LABELS[i]}
+                  </span>
+                  <span class="font-semibold text-slate-800 tabular-nums">${fmtSec(sec)} (${pct.toFixed(0)}%)</span>
+                </div>`;
+            }).join('');
+
+            zonesHtml = `
+              <div class="mt-3.5 pt-3 border-t border-slate-100">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-bold text-slate-700">심박 구간 분포 (M–Q열)</span>
+                  <span class="text-[10px] text-slate-400">합계 ${fmtSec(totalZ)}</span>
+                </div>
+                <div class="flex h-3 w-full rounded-full overflow-hidden bg-slate-100 mb-2">${bars}</div>
+                <div class="space-y-1">${legend}</div>
+              </div>`;
+          } else {
+            zonesHtml = `<div class="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-400">이 기록에는 심박 구간 시간(M–Q열) 데이터가 없습니다.</div>`;
+          }
+
+          html += `
+            <div class="rounded-2xl border ${meta.border} bg-white shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 ${meta.bg} flex items-center justify-between border-b ${meta.border}">
+                <span class="text-xs font-bold ${meta.text} flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full ${meta.dot}"></span>${meta.label}
+                </span>
+                <span class="text-[11px] font-semibold text-slate-600 tabular-nums">시작 ${r.start || '-'}</span>
+              </div>
+              <div class="p-4">
+                <div class="grid grid-cols-3 gap-2.5 mb-3">
+                  <div>
+                    <div class="text-[11px] text-slate-500">거리</div>
+                    <div class="text-lg font-extrabold text-slate-900 tabular-nums">${r.dist.toFixed(2)}<span class="text-xs font-semibold text-slate-500 ml-0.5">km</span></div>
+                  </div>
+                  <div>
+                    <div class="text-[11px] text-slate-500">시간</div>
+                    <div class="text-lg font-extrabold text-slate-900 tabular-nums">${r.time || '-'}</div>
+                  </div>
+                  <div>
+                    <div class="text-[11px] text-slate-500">평균 페이스</div>
+                    <div class="text-lg font-extrabold text-blue-700 tabular-nums">${r.pace || '-'}</div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-slate-50 rounded-xl p-3">
+                  <div><div class="text-[10px] text-slate-500">평균 / 최대 심박</div><div class="font-bold text-slate-800 tabular-nums">${r.avgHr ?? '-'} / ${r.maxHr ?? '-'} bpm</div></div>
+                  <div><div class="text-[10px] text-slate-500">케이던스</div><div class="font-bold text-slate-800 tabular-nums">${r.cad ?? '-'} spm</div></div>
+                  <div><div class="text-[10px] text-slate-500">VO2max</div><div class="font-bold text-slate-800 tabular-nums">${r.vo2 ?? '-'}</div></div>
+                  <div><div class="text-[10px] text-slate-500">칼로리</div><div class="font-bold text-slate-800 tabular-nums">${r.kcal ? r.kcal.toLocaleString() + ' kcal' : '-'}</div></div>
+                  <div><div class="text-[10px] text-slate-500">고도 상승</div><div class="font-bold text-slate-800 tabular-nums">${r.elev !== null ? '+' + r.elev + ' m' : '-'}</div></div>
+                  <div><div class="text-[10px] text-slate-500">기온</div><div class="font-bold text-slate-800 tabular-nums">${r.temp !== null ? r.temp + '°C' : '-'}</div></div>
+                </div>
+                ${zonesHtml}
+              </div>
+            </div>`;
+        });
+      }
+
+      if (dayLocal.length > 0) {
+        dayLocal.forEach(n => {
+          const meta = TYPE_META[n.type] || TYPE_META.note;
+          html += `
+            <div class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-md">로컬 저장 · ${meta.label}</span>
+                <button type="button" data-del-local="${n.id}" class="text-[11px] font-semibold text-rose-600 hover:underline">삭제</button>
+              </div>
+              ${(n.dist || n.time || n.hr || n.cad) ? `
+                <div class="grid grid-cols-2 gap-2 text-xs mb-2 tabular-nums">
+                  ${n.dist ? `<div><span class="text-slate-500">거리:</span> <strong>${Number(n.dist).toFixed(2)} km</strong></div>` : ''}
+                  ${n.time ? `<div><span class="text-slate-500">시간:</span> <strong>${escapeHtml(n.time)}</strong></div>` : ''}
+                  ${n.hr ? `<div><span class="text-slate-500">평균 HR:</span> <strong>${n.hr} bpm</strong></div>` : ''}
+                  ${n.cad ? `<div><span class="text-slate-500">케이던스:</span> <strong>${n.cad} spm</strong></div>` : ''}
+                </div>` : ''}
+              ${n.note ? `<p class="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed bg-white/80 rounded-lg p-2.5 border border-indigo-100">${escapeHtml(n.note)}</p>` : ''}
+            </div>`;
+        });
+      }
+
+      if (dateStr === TARGET_RACE_ISO) {
+        html += `
+          <div class="rounded-2xl border border-dashed border-rose-300 bg-rose-50/50 p-4">
+            <div class="text-xs font-bold text-rose-700 mb-1">🎯 Sub-150 목표 하프 마라톤</div>
+            <p class="text-xs text-slate-700 leading-relaxed">목표 1:50:00 (평균 5:13/km) · 첫 5km는 5:22~5:28/km로 억제하고, 15km 이후 네거티브 스플릿으로 밀어붙입니다.</p>
+          </div>`;
+      }
+
+      if (!html) {
+        const isFuture = dateStr >= TODAY_ISO;
+        html = `
+          <div class="text-center py-8 px-4 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <i data-lucide="${isFuture ? 'sparkles' : 'moon'}" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-slate-700">${isFuture ? '고정 일정이 없는 자유일입니다' : '휴식일 또는 기록 없음'}</p>
+              <p class="text-xs text-slate-500 mt-1">${isFuture ? '오늘 시간이 난다면 상단의 「오늘 운동 가능」 추천을 받아보세요.' : '회복도 훈련입니다. 컨디션 메모를 남길 수 있어요.'}</p>
+            </div>
+          </div>`;
+      }
+
+      const content = document.getElementById('drawerContent');
+      content.innerHTML = html;
+      content.querySelectorAll('button[data-del-local]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delLocal;
+          const next = state.localNotes.filter(x => x.id !== id);
+          saveLocalNotes(next);
+          showToast('로컬 기록을 삭제했습니다.');
+          openDrawer(dateStr);
+        });
+      });
+
+      const backdrop = document.getElementById('drawerBackdrop');
+      const panel = document.getElementById('detailDrawer');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-y-full', 'md:translate-x-full');
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDrawer() {
+      const backdrop = document.getElementById('drawerBackdrop');
+      const panel = document.getElementById('detailDrawer');
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('translate-y-full', 'md:translate-x-full');
+      setTimeout(() => backdrop.classList.add('hidden'), 220);
+      state.selectedDate = null;
+      renderCalendar();
+    }
+
+    // Add Local Modal (with optional prefill from "오늘 이대로 뛰었어요")
+    function openAddModal(defaultDate, prefill) {
+      document.getElementById('inputDate').value = defaultDate || state.selectedDate || TODAY_ISO;
+      document.getElementById('inputType').value = (prefill && prefill.type) ? prefill.type : 'z2';
+      document.getElementById('inputDist').value = (prefill && prefill.dist) ? prefill.dist : '';
+      document.getElementById('inputTime').value = (prefill && prefill.time) ? prefill.time : '';
+      document.getElementById('inputHr').value = (prefill && prefill.hr) ? prefill.hr : '';
+      document.getElementById('inputCad').value = (prefill && prefill.cad) ? prefill.cad : '';
+      document.getElementById('inputNote').value = (prefill && prefill.note) ? prefill.note : '';
+
+      const mb = document.getElementById('addModalBackdrop');
+      mb.classList.remove('hidden');
+      mb.classList.add('flex');
+    }
+
+    function closeAddModal() {
+      const mb = document.getElementById('addModalBackdrop');
+      mb.classList.add('hidden');
+      mb.classList.remove('flex');
+    }
+
+    // Charts Rendering
+    function destroyChart(key) {
+      if (state.charts[key]) {
+        state.charts[key].destroy();
+        state.charts[key] = null;
+      }
+    }
+
+    function renderDashboardCharts() {
+      const mKeys = ['2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
+      const mKm = {}, mCnt = {};
+      mKeys.forEach(k => { mKm[k] = 0; mCnt[k] = 0; });
+      RAW_DATA.runs.forEach(r => {
+        const k = r.date.slice(0,7);
+        if (mKm[k] !== undefined) { mKm[k] += r.dist; mCnt[k]++; }
+      });
+
+      destroyChart('mileage');
+      state.charts.mileage = new Chart(document.getElementById('mileageChart'), {
+        type: 'bar',
+        data: {
+          labels: mKeys.map(k => `${Number(k.slice(5))}월`),
+          datasets: [{
+            label: '누적 거리 (km)',
+            data: mKeys.map(k => Number(mKm[k].toFixed(2))),
+            backgroundColor: mKeys.map(k => k === '2026-09' ? '#2563EB' : (k >= '2026-11' ? '#93C5FD' : '#3B82F6')),
+            borderRadius: 8,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${ctx.parsed.y.toFixed(1)} km (${mCnt[mKeys[ctx.dataIndex]]}회)` } }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
+          }
+        }
+      });
+
+      renderVo2Chart();
+      renderZoneChart();
+
+      const mCadSum = {}, mCadCnt = {};
+      mKeys.forEach(k => { mCadSum[k] = 0; mCadCnt[k] = 0; });
+      RAW_DATA.runs.forEach(r => {
+        const k = r.date.slice(0,7);
+        if (mCadSum[k] !== undefined && r.cad && r.cad > 100) {
+          mCadSum[k] += r.cad;
+          mCadCnt[k]++;
+        }
+      });
+
+      destroyChart('cadence');
+      state.charts.cadence = new Chart(document.getElementById('cadenceChart'), {
+        type: 'line',
+        data: {
+          labels: mKeys.map(k => `${Number(k.slice(5))}월`),
+          datasets: [
+            {
+              label: '월 평균 케이던스',
+              data: mKeys.map(k => mCadCnt[k] ? Number((mCadSum[k]/mCadCnt[k]).toFixed(1)) : null),
+              borderColor: '#7C3AED',
+              backgroundColor: 'rgba(124,58,237,0.1)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 4,
+              pointBackgroundColor: '#7C3AED'
+            },
+            {
+              label: '목표 175 spm',
+              data: mKeys.map(() => 175),
+              borderColor: '#10B981',
+              borderDash: [5, 5],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y} spm` } }
+          },
+          scales: {
+            y: { min: 160, max: 182, grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
+          }
+        }
+      });
+    }
+
+    function renderVo2Chart() {
+      const mode = document.getElementById('vo2Filter').value;
+      const pts = RAW_DATA.runs.filter(r => {
+        if (r.vo2 === null) return false;
+        if (mode === 'recent') return r.date >= '2026-07-01';
+        if (mode === 'post') return r.date >= '2026-10-11';
+        return true;
+      });
+      const byDay = {};
+      pts.forEach(p => { byDay[p.date] = p.vo2; });
+      const labels = Object.keys(byDay).sort();
+      const vals = labels.map(d => byDay[d]);
+      const peakVal = Math.max(...vals);
+
+      destroyChart('vo2');
+      state.charts.vo2 = new Chart(document.getElementById('vo2Chart'), {
+        type: 'line',
+        data: {
+          labels: labels.map(d => d.slice(5).replace('-', '/')),
+          datasets: [{
+            label: 'VO2max',
+            data: vals,
+            borderColor: '#E11D48',
+            backgroundColor: 'rgba(225,29,72,0.08)',
+            fill: true,
+            tension: 0.25,
+            pointRadius: vals.map(v => v === peakVal ? 5 : 2),
+            pointBackgroundColor: vals.map(v => v === peakVal ? '#E11D48' : '#FB7185')
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `VO2max: ${ctx.parsed.y.toFixed(2)}` } }
+          },
+          scales: {
+            y: { suggestedMin: 44, suggestedMax: 52, grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function renderZoneChart() {
+      const mode = document.getElementById('zonePeriodFilter').value;
+      const totals = [0, 0, 0, 0, 0];
+      let count = 0;
+
+      RAW_DATA.runs.forEach(r => {
+        const s = r.zones.reduce((a,b) => a+b, 0);
+        if (s <= 0) return;
+        if (mode === 'q12' && r.date > '2026-06-30') return;
+        if (mode === 'q3' && (r.date < '2026-07-01' || r.date > '2026-09-30')) return;
+        if (mode === 'q4' && r.date < '2026-10-01') return;
+        if (mode === 'no_oct_race' && r.date === '2026-10-11' && r.dist >= 20) return;
+        count++;
+        r.zones.forEach((sec, i) => totals[i] += sec);
+      });
+
+      const sumSec = totals.reduce((a,b) => a+b, 0);
+      const mins = totals.map(s => Number((s / 60).toFixed(1)));
+      document.getElementById('hrZoneSubtext').textContent = `${count}회 합산 · 총 ${(sumSec/60).toFixed(1)}분 (km 구간 평균 심박 기준 근사)`;
+
+      destroyChart('zone');
+      state.charts.zone = new Chart(document.getElementById('zoneChart'), {
+        type: 'bar',
+        data: {
+          labels: ZONE_LABELS,
+          datasets: [{
+            label: '체류 시간 (분)',
+            data: mins,
+            backgroundColor: ZONE_COLORS,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const pct = sumSec > 0 ? (totals[ctx.dataIndex] / sumSec * 100).toFixed(1) : '0.0';
+                  return `${ctx.parsed.x}분 (${pct}%)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { font: { size: 11 } } },
+            y: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
+          }
+        }
+      });
+    }
+
+    function renderGlitchTable() {
+      const tbody = document.getElementById('glitchTableBody');
+      tbody.innerHTML = RAW_DATA.removed.map(g => `
+        <tr>
+          <td class="px-4 py-2 font-semibold text-slate-500">#${g.row}</td>
+          <td class="px-4 py-2">${g.date} ${g.start}</td>
+          <td class="px-4 py-2">${g.dist} km</td>
+          <td class="px-4 py-2">${g.time || '-'}</td>
+          <td class="px-4 py-2">${g.hr ?? '-'}</td>
+          <td class="px-4 py-2">${g.cad ?? '-'}</td>
+          <td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold">${escapeHtml(g.reason)}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // Event Listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      initMonthSelect();
+      updateLocalCountBadge();
+      renderAdaptiveCoach();
+      renderCalendar();
+      renderGlitchTable();
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('headerCanRunBtn').addEventListener('click', () => {
+        switchTab('calendar');
+        renderAdaptiveCoach();
+        document.getElementById('todayCoachCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      // Time & Condition toggles
+      document.querySelectorAll('.ctx-time-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.coachTime = Number(btn.dataset.time);
+          document.querySelectorAll('.ctx-time-btn').forEach(b => {
+            const active = Number(b.dataset.time) === state.coachTime;
+            b.className = `ctx-time-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+              active ? 'bg-white text-slate-900 border-white shadow-sm' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
+            }`;
+          });
+          renderAdaptiveCoach();
+        });
+      });
+
+      document.querySelectorAll('.ctx-cond-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.coachCond = btn.dataset.cond;
+          document.querySelectorAll('.ctx-cond-btn').forEach(b => {
+            const active = b.dataset.cond === state.coachCond;
+            b.className = `ctx-cond-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+              active ? 'bg-white text-slate-900 border-white shadow-sm' : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
+            }`;
+          });
+          renderAdaptiveCoach();
+        });
+      });
+
+      document.getElementById('generateRecBtn').addEventListener('click', () => {
+        renderAdaptiveCoach();
+        showToast('최신 기록 기준으로 오늘 추천을 갱신했습니다.');
+      });
+
+      document.getElementById('prevMonthBtn').addEventListener('click', () => {
+        const i = MONTHS.indexOf(state.currentMonth);
+        if (i > 0) { state.currentMonth = MONTHS[i-1]; renderCalendar(); }
+      });
+
+      document.getElementById('nextMonthBtn').addEventListener('click', () => {
+        const i = MONTHS.indexOf(state.currentMonth);
+        if (i < MONTHS.length - 1) { state.currentMonth = MONTHS[i+1]; renderCalendar(); }
+      });
+
+      document.getElementById('monthSelect').addEventListener('change', e => {
+        state.currentMonth = e.target.value;
+        renderCalendar();
+      });
+
+      document.getElementById('jumpTodayBtn').addEventListener('click', () => {
+        state.currentMonth = '2026-12';
+        renderCalendar();
+      });
+
+      document.querySelectorAll('.filter-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          state.filter = chip.dataset.filter;
+          document.querySelectorAll('.filter-chip').forEach(c => {
+            const active = c.dataset.filter === state.filter;
+            c.className = `filter-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+              active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`;
+          });
+          renderCalendar();
+        });
+      });
+
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+      document.getElementById('drawerAddNoteBtn').addEventListener('click', () => openAddModal(state.selectedDate));
+
+      document.getElementById('openAddModalBtn').addEventListener('click', () => openAddModal(TODAY_ISO));
+      document.getElementById('closeAddModalBtn').addEventListener('click', closeAddModal);
+      document.getElementById('cancelAddModalBtn').addEventListener('click', closeAddModal);
+      document.getElementById('addModalBackdrop').addEventListener('click', e => {
+        if (e.target.id === 'addModalBackdrop') closeAddModal();
+      });
+
+      document.getElementById('addWorkoutForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const date = document.getElementById('inputDate').value;
+        const type = document.getElementById('inputType').value;
+        const dist = document.getElementById('inputDist').value;
+        const time = document.getElementById('inputTime').value.trim();
+        const hr = document.getElementById('inputHr').value;
+        const cad = document.getElementById('inputCad').value;
+        const note = document.getElementById('inputNote').value.trim();
+
+        if (!date) return;
+        const item = {
+          id: 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+          date, type,
+          dist: dist ? Number(dist) : null,
+          time: time || '',
+          hr: hr ? Number(hr) : null,
+          cad: cad ? Number(cad) : null,
+          note
+        };
+        saveLocalNotes([...state.localNotes, item]);
+        e.target.reset();
+        closeAddModal();
+        showToast(`${date} 로컬 기록 저장 · 추천이 자동 재계산되었습니다.`);
+
+        const ym = date.slice(0,7);
+        if (MONTHS.includes(ym)) state.currentMonth = ym;
+        switchTab('calendar');
+        openDrawer(date);
+      });
+
+      document.getElementById('vo2Filter').addEventListener('change', renderVo2Chart);
+      document.getElementById('zonePeriodFilter').addEventListener('change', renderZoneChart);
+
+      document.getElementById('toggleGlitchBtn').addEventListener('click', () => {
+        const wrap = document.getElementById('glitchTableWrap');
+        const chev = document.getElementById('glitchChevron');
+        wrap.classList.toggle('hidden');
+        chev.classList.toggle('rotate-180');
+      });
+
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
