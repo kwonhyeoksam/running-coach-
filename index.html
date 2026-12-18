@@ -57,7 +57,7 @@
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">Sub-150 러닝 코치</h1>
             <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">적응형 코치</span>
           </div>
-          <p class="text-[11px] sm:text-xs text-slate-500 truncate">기준 스냅샷: 2026-12-17 · 정제 141회 (814.9km)</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">Google 시트 연동 · 열 때마다 최신 기록</p>
         </div>
       </div>
 
@@ -98,7 +98,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900">
       <div class="flex items-start sm:items-center gap-2">
         <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
-        <span>표시된 기록은 <strong>2026-12-17 기준 스냅샷</strong>이며, 수동 추가·완료 체크는 이 기기(<code>localStorage</code>)에만 저장됩니다. 원본 기준은 Google 시트 <strong>「최근 달리기 기록 3회」</strong>입니다.</span>
+        <span>표시된 기록은 <strong>Google 시트에서 실시간으로 불러오며</strong>, 수동 추가·완료 체크는 이 기기(<code>localStorage</code>)에만 저장됩니다. 원본 기준은 Google 시트 <strong>「최근 달리기 기록 3회」</strong>입니다.</span>
       </div>
       <span id="localCountBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-amber-200 text-amber-800 font-semibold whitespace-nowrap self-start sm:self-auto">
         로컬 기록 0건
@@ -1734,6 +1734,66 @@
       `).join('');
     }
 
+
+    // Live Google Sheet loader: replaces embedded snapshot when fetch succeeds
+    const SHEET_ID = '1UlF4z9NkEcmG5XW21_TTohgU845XdGU2vKyOWSOxPZE';
+    function parseDur(t){ if(!t) return 0; const a=String(t).split(':').map(Number); return a.length===3? a[0]*3600+a[1]*60+a[2] : a[0]*60+(a[1]||0); }
+    function classifyRun(dist, avgHr){
+      if (dist >= 20) return 'race';
+      if (dist >= 15) return 'long';
+      if (avgHr == null) return 'easy';
+      if (avgHr <= 144) return 'z2';
+      if (avgHr <= 154) return 'easy';
+      return 'tempo';
+    }
+    async function loadSheetData(){
+      try {
+        const url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent('시트1');
+        const res = await fetch(url);
+        if (!res.ok) return false;
+        const text = await res.text();
+        const json = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
+        const rows = (json.table && json.table.rows) || [];
+        const runs = [], removed = [];
+        rows.forEach((row, i) => {
+          const c = (row.c || []).map(x => x ? x.v : null);
+          const date = c[0];
+          if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return;
+          const dist = Number(c[2]) || 0;
+          const avgHr = c[5] == null ? null : Number(c[5]);
+          const cad = c[7] == null ? null : Number(c[7]);
+          const reasons = [];
+          if (dist <= 0) reasons.push('0 km');
+          if (avgHr != null && avgHr < 100) reasons.push('심박 ' + avgHr + ' bpm');
+          if (cad != null && cad > 200) reasons.push('케이던스 ' + cad + ' spm');
+          if (reasons.length) {
+            removed.push({row: i + 2, date: String(date), start: c[1] || '', dist, time: c[3] || '', hr: avgHr, cad, reason: reasons.join(', ')});
+            return;
+          }
+          runs.push({
+            date: String(date), start: c[1] || '', dist, time: c[3] || '',
+            durSec: parseDur(c[3]), pace: c[4] || '', avgHr,
+            maxHr: c[6] == null ? null : Number(c[6]), cad,
+            vo2: c[8] == null ? null : Number(c[8]),
+            kcal: c[9] == null ? null : Number(c[9]),
+            elev: c[10] == null ? null : Number(c[10]),
+            temp: c[11] == null ? null : Number(c[11]),
+            zones: [12,13,14,15,16].map(k => parseDur(c[k])),
+            type: classifyRun(dist, avgHr)
+          });
+        });
+        if (runs.length < 10) return false;
+        RAW_DATA.runs = runs;
+        RAW_DATA.removed = removed;
+        RAW_DATA.meta.rawCount = runs.length + removed.length;
+        RAW_DATA.meta.cleanCount = runs.length;
+        RAW_DATA.meta.removedCount = removed.length;
+        RAW_DATA.meta.totalKm = Math.round(runs.reduce((a, r) => a + r.dist, 0) * 100) / 100;
+        RAW_DATA.meta.snapshotDate = runs[runs.length - 1].date;
+        return true;
+      } catch (e) { return false; }
+    }
+
     // Event Listeners
     document.addEventListener('DOMContentLoaded', () => {
       initMonthSelect();
@@ -1741,6 +1801,14 @@
       renderAdaptiveCoach();
       renderCalendar();
       renderGlitchTable();
+      loadSheetData().then(ok => {
+        if (!ok) return;
+        renderAdaptiveCoach();
+        renderCalendar();
+        renderGlitchTable();
+        if (typeof renderDashboard === 'function') renderDashboard();
+        showToast('Google 시트 최신 기록을 불러왔습니다.');
+      });
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
